@@ -126,10 +126,12 @@ export function make({words,verbs,lexicon,lessons}){
     if(s!=k&&LEX.get(s))return{g:LEX.get(s),n:'p'};if(/aux$/.test(k)&&LEX.get(k.replace(/aux$/,'al')))return{g:LEX.get(k.replace(/aux$/,'al')),n:'p'};return null}
   // groups: little word + describing words + noun
   function groups(ts){const o=[];
-    for(let i=0;i<ts.length;i++){const d=DET[ts[i].k];if(!d)continue;
+    for(let i=0;i<ts.length;i++){const d=DET[ts[i].k];if(!d||ts[i].k=='un'&&ts[i+1]?.k=='peu')continue;
       if(['le','la','les',"l'"].includes(ts[i].k)&&i&&(ts[i-1].k in SUBJ||ts[i-1].k=='ne'||ts[i-1].k=="n'")&&isVerb(ts[i+1]?.k||'').length)continue;
       const pre=[];let j=i+1,n=null;
       for(;j<ts.length&&j<i+4;j++){const k=ts[j].k;if(k in DET&&!/^(deux|trois|quatre)$/.test(k)||k in SUBJ)break;
+        if(k=='est'&&ts[i].k!="l'")break;
+        if(/^(deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|vingt|\d+)$/.test(k)&&ts[i].k in DET&&DET[ts[i].k][1]=='p'&&ts[j+1])continue;
         const N=nounOf(k),A=ADJ.get(k);
         if(A&&!(NOUN.has(k)&&!(ts[j+1]&&nounOf(ts[j+1].k)))){pre.push(j);continue}
         if(N){ // a second noun right after an unknown describing word?
@@ -189,6 +191,9 @@ export function make({words,verbs,lexicon,lessons}){
     f=f.replace(/\bpingouin(s?)\b/g,'manchot$1').replace(/\bpull(s?)\b/g,'chandail$1').replace(/\be-mail(s?)\b/g,'courriel$1').replace(/\bparking\b/g,'stationnement');
     if(/\bsoccer\b/i.test(src))f=f.replace(/\bfoot(ball)?\b/g,'soccer');
     f=f.replace(/\b[Jj]e suis excitée? (?:pour|par|à|de)(?= )/g,"J'ai hâte à").replace(/hâte à le /,'hâte au ').replace(/hâte à les /,'hâte aux ').replace(/\b(suis|es|est) excitée?\b/g,'$1 très content');
+    if(/ice cream/i.test(src))f=f.replace(/\bglaces\b/g,'crèmes glacées').replace(/\bglace\b/g,'crème glacée').replace(/crème crème/g,'crème');
+    f=f.replace(/\bcookies\b/g,'biscuits').replace(/\bcookie\b/g,'biscuit').replace(/\bmoufle(s?)\b/g,'mitaine$1');
+    f=f.replace(/\best (deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze) (cinq|dix|quinze|vingt|vingt-cinq|trente|quarante|quarante-cinq|cinquante)(?=[.!?]?$)/,'est $1 heures $2').replace(/\best une (cinq|dix|quinze|vingt|trente|quarante|cinquante)(?=[.!?]?$)/,'est une heure $1');
     if(/\bI like you\b/i.test(src))f=f.replace(/\bJe t'aime\b(?! bien| beaucoup)/,"Je t'aime bien");
     if(/^(what'?s|what is) the weather/i.test(src))f='Quel temps fait-il?';
     return f}
@@ -198,7 +203,7 @@ export function make({words,verbs,lexicon,lessons}){
     if(/quel temps (fait-il|il fait)/.test(s))e='What is the weather like?';
     if(/hâte (à|au|de)/.test(s)&&/\b(rush|hurry|haste)/.test(e))e=e.replace(/\b(I'm|I am) in a (rush|hurry)( to| for)?/,"I can't wait$3");
     return e}
-  const sents=t=>(tidy(t).match(/[^.!?]+(?:[.!?]+|$)/g)||[]).map(s=>s.trim()).filter(Boolean).slice(0,12);
+  const sents=t=>tidy(t).split(/(?<=[.!?])(?<!\b(?:Dr|Mr|Mrs|Ms|St|M|Mme)\.)\s+/i).map(s=>s.trim()).filter(Boolean).slice(0,12);
   async function translate(d,s,mt){ // one sentence -> {E,F,L,from,lesson?}
     const b=BOOK[d].get(norm(s));
     if(b){const src=tidy(s);let t=b.t;const o=d=='en'?build(src,t,null):build(t,src,null);
@@ -220,7 +225,7 @@ export function make({words,verbs,lexicon,lessons}){
     if(d=='en')o.odd=o.F.map((t,i)=>known(t.k)||/^[A-Z]/.test(t.w)&&i>0||s.toLowerCase().includes(t.k)?-1:i).filter(i=>i>=0);
     return o}
   function build(e,f,L){const E=enToks(e),F=frToks(f);const o={E,F,L:links(E,F,L),K:kinds(F)};o.S=lesson(o);return o}
-  const known=k=>!k||/^\d+$/.test(k)||LEX.has(k)||FR.has(norm(k))&&(FR.get(norm(k)).some(x=>[x.w.f,x.w.p,x.w.g,x.w.q,x.w.a,x.w.b].some(z=>z&&z.toLowerCase()==k)))||VERB.has(k)||NOUN.has(k)||k in DET||k in SUBJ||/'$/.test(k)||(k.includes('-')&&k.split('-').every(p=>known(p)||p=='t'));
+  const known=k=>!k||/(é|ée|és|ées)$/.test(k)&&LEX.has(k.replace(/é(e?s?)$/,'er'))||/^\d+$/.test(k)||LEX.has(k)||FR.has(norm(k))&&(FR.get(norm(k)).some(x=>[x.w.f,x.w.p,x.w.g,x.w.q,x.w.a,x.w.b].some(z=>z&&z.toLowerCase()==k)))||VERB.has(k)||NOUN.has(k)||k in DET||k in SUBJ||/'$/.test(k)||(k.includes('-')&&k.split('-').every(p=>known(p)||p=='t'));
   // ---- the lesson: what changes between the two sentences
   function lesson({E,F,L}){const e=' '+E.map(x=>x.k).join(' ')+' ',f=' '+F.map(x=>x.k).join(' ')+' ';
     const S=[],add=(p,say,on)=>{on=[...new Set(on)].filter(i=>i>=0).sort((a,b)=>a-b);S.push({p,say,on,fr:text(F.filter((_,i)=>on.at(-1)-on[0]<=on.length+2?i>=on[0]&&i<=on.at(-1):on.includes(i))).replace(/[.!?,;:]+$/,'')})};
@@ -286,6 +291,8 @@ export function make({words,verbs,lexicon,lessons}){
     const enWords=E.map(t=>t.k);
     // 1 accents, spelling, English words left in
     F.forEach((t,i)=>{if(known(t.k))return;
+      // a name: it is also in the English, or it has a capital letter inside the French sentence
+      if(/^\p{Lu}/u.test(t.w)&&(E.some(e=>/^\p{Lu}/u.test(e.w)&&norm(e.k.replace(/'s$/,''))==norm(t.k))||!E.length&&(i||!FOLD.has(strip(t.k)))))return;
       const a=FOLD.get(strip(t.k));if(a&&a.length&&strip(t.k)==t.k)return add(i,`Look at the accents on “${t.k}”. One is missing.`,meaning(a[0].w)||t.k,meaning(a[0].w)?'en':'fr','accent');
       if(enWords.includes(t.k)||EN.has(t.k)||lemmas(t.k).some(l=>EN.has(l)))return add(i,`“${t.k}” is still an English word. Can you find the French one?`,lemmas(t.k).find(l=>EN.has(l))||t.k,'en','english');
       let b=null,bd=3;for(const k of new Set([...want,...heads.filter(h=>h.d=='fr'&&!h.k.includes(' ')).map(h=>h.s.toLowerCase())])){const n=dist(strip(t.k),strip(k),2)+(want.includes(k)?-.5:0);if(n<bd&&k.length>2){bd=n;b=k}}
