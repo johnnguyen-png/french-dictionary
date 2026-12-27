@@ -1,0 +1,198 @@
+import {make,tidy,norm} from './core.js';
+import {say,hush,hasFrench,canSpeak} from './voice.js';
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const ic={say:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 9v6h4l6 5V4L7 9z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.7 5.8a9 9 0 0 1 0 12.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'};
+const KEYS='é è ê à â ç î ï ô ù û œ'.split(' ');
+const get=f=>fetch(new URL(f,import.meta.url)).then(r=>{if(!r.ok)throw Error(f);return r.json()});
+let C,dir='en',tab='look',seq=0;let mine=store.get('dico-words',[]);
+
+// ---- the translator: a worker when the browser allows it, otherwise on this page
+let wk,direct,mid=0;const asks=new Map(),prog={};
+function engine(){if(wk||direct)return;
+  try{wk=new Worker(new URL('./worker.js',import.meta.url),{type:'module'});
+    wk.onmessage=({data:m})=>{if(m.p!=null){prog[m.d]=m.p;paintWait();return}const a=asks.get(m.id);asks.delete(m.id);if(m.e)a?.no(Error(m.e));else a?.ok(m.r)};
+    wk.onerror=()=>{wk.terminate();wk=null;direct=import('./engine.js');for(const[id,a]of asks){asks.delete(id);ask(a.d,a.t,a.w).then(a.ok,a.no)}}}
+  catch{direct=import('./engine.js')}}
+function ask(d,t,w){engine();if(wk)return new Promise((ok,no)=>{const id=++mid;asks.set(id,{ok,no,d,t,w});wk.postMessage({id,d,t,w})});
+  return direct.then(E=>E.mt(d,t,w,p=>{prog[d]=p;paintWait()}))}
+const mt=(d,t,w)=>ask(d,t,w);
+function paintWait(){const b=$('.wait i');if(!b)return;const need=b.closest('.wait').dataset.need.split(' ');b.style.width=need.reduce((s,d)=>s+(prog[d]||0),0)/need.length*100+'%'}
+const wait=need=>need.every(d=>prog[d]==1)?'<p class="said">Thinking…</p>':`<p class="said">Getting the translator. This happens once, about ${27*need.length} MB.</p><div class="wait" data-need="${need.join(' ')}"><i></i></div>`;
+
+// ---- blocks
+const NAME={m:'masculine',f:'feminine',v:'verb',x:'',o:''};
+const tile=(w,k,i,o={})=>`<button class="t ${k.c} ${k.p?'p':''} ${o.join?'join':''} ${o.cls||''}" data-i="${i}" style="--n:${i}" ${o.lang===0?'':'lang="fr"'}><b>${esc(w)}</b><small lang="en">${o.label??[NAME[k.c],k.p?'more than one':''].filter(Boolean).join(', ')}</small></button>`;
+// say each label once for a run of blocks with the same colour
+function frTiles(F,K,cls=()=>''){return F.map((t,i)=>{const n=F[i+1],same=n&&K[i+1].c==K[i].c&&K[i+1].p==K[i].p;return tile(t.w.replace(/-$/,t.j?'-':''),K[i],i,{join:t.j,cls:cls(i),label:same?'':undefined})}).join('')}
+const bare=s=>s.replace(/[.!?,;:]+$/,'').replace(/-$/,'');
+const btnSay=(txt='Listen',cls='go')=>`<button class="btn ${cls} say">${ic.say}${txt}</button>`;
+const noVoice=()=>canSpeak&&hasFrench()?'':'<p class="note">This device has no French voice yet. On an iPad, open Settings, then Accessibility, then the spoken content page, then Voices, and add French (Canada).</p>';
+
+// the colour of a little word on its own
+const FORM=f=>/^(le|un|mon|ton|son|ce|un autre)$/.test(f)?{c:'m'}:/^(la|une|ma|ta|sa|cette|une autre)$/.test(f)?{c:'f'}:/s$/.test(f)?{c:'x',p:1}:{c:'x'};
+// ---- word view
+const artOf=w=>w.l||'';
+const oneOf=w=>{if(!/^(m|f|mf)$/.test(w.c)||!w.p)return'';return(w.c=='f'?'une ':'un ')+w.f};
+const sayWord=w=>artOf(w)+w.f.replace(/ \.\.\. /g,' ');
+function wordTiles(w){
+  const a=artOf(w).trim(),j=/'$/.test(a);const g={m:'m',f:'f',mp:'m',fp:'f',mf:'m',a:'m',v:'v'}[w.c]||'x',p=w.c[1]=='p'?1:0;
+  if(w.c=='x'&&/, /.test(w.f))return w.f.split(', ').map((f,i)=>tile(f,FORM(f),i)).join('');
+  if(w.c=='mf'&&w.g!=w.f)return tile(sayWord(w),{c:'m'},0,{label:'for a boy or man, masculine'})+tile((w.v?"l'":'la ')+w.g,{c:'f'},1,{label:'for a girl or woman, feminine'});
+  if(w.c=='mf')return w.v?tile(sayWord(w),{c:'x'},0,{label:'the same for everyone'}):tile('le '+w.f,{c:'m'},0,{label:'boy or man'})+tile('la '+w.f,{c:'f'},1,{label:'girl or woman'});
+  if(w.c=='a')return w.g==w.f?tile(w.f,{c:'m'},0,{label:'masculine'})+tile(w.g,{c:'f'},1,{label:'feminine, the same word'}):tile(w.f,{c:'m'},0,{label:'with a masculine word'})+tile(w.g,{c:'f'},1,{label:'with a feminine word'});
+  return(a?tile(a,{c:g,p},0,{join:j,label:''}):'')+tile(w.f,{c:g,p},1)}
+function wordView(w,form,d){
+  const sib=C.same(w,d).slice(0,6),v=C.V.get(w.f),saved=mine.some(x=>x.id==w.i);
+  const notes=[];
+  if(form)notes.push(`You typed ${esc(form)}.`);
+  if(w.v&&/^(m|f)$/.test(w.c)&&w.l)notes.push(`Before a vowel sound, the little word hides if it is masculine or feminine. So learn it as <b lang="fr">${esc(oneOf(w)||(w.c=='f'?'une ':'un ')+w.f)}</b>.`);
+  if(w.b)notes.push(`Before a vowel sound, the masculine word becomes <b lang="fr">${esc(w.b)}</b>.`);
+  if(w.a)notes.push(`In France, people say <b lang="fr">${esc(w.a)}</b>.`);
+  if(w.c=='a'&&w.p&&w.g!=w.f)notes.push(`For more than one: <b lang="fr">${esc(w.p)}</b> and <b lang="fr">${esc(w.q)}</b>.`);
+  $('#out').innerHTML=`<p class="said">${esc(w.e.join(', '))}${w.h?` <span style="opacity:.75">(${esc(w.h)})</span>`:''}</p>
+  <div class="tiles big">${wordTiles(w)}</div>
+  ${w.s?`<p class="note" style="margin-top:14px">It sounds a bit like <b>${esc(w.s)}</b></p>`:''}
+  <div class="row act">${btnSay()}<button class="btn slow">Slowly</button><button class="btn keep" aria-pressed="${saved}">${saved?'Saved':'Save this word'}</button></div>${noVoice()}
+  ${notes.length?`<p class="note">${notes.join(' ')}</p>`:''}
+  ${w.p&&/^(m|f)$/.test(w.c)?`<section><h2>More than one</h2><div class="tiles mini" id="pl">${tile('les '+w.p,{c:w.c,p:1},0,{label:''})}</div></section>`:''}
+  ${sib.length?`<section><h2>${d=='en'?`Other French words for “${esc(w.e[0])}”`:'It can also mean'}</h2><ul class="more">${sib.map(x=>`<li><button data-id="${x.i}">${tag(x)}<span>${esc(x.e[0])}${x.h?', '+esc(x.h):''}</span></button></li>`).join('')}</ul></section>`:''}
+  ${v?`<section><h2>Who does it, and when?</h2><div class="row" id="when">${[['now','Now'],['did','Already done'],['was','Was doing'],['will','Later']].map(([k,l],i)=>`<button class="btn" data-k="${k}" aria-pressed="${!i}">${l}</button>`).join('')}</div><div class="verbs" id="vt"></div></section>`:''}
+  ${w.x?`<section><h2>In a sentence</h2><ul class="more"><li><button data-s="${esc(w.x[0])}"><b lang="fr">${esc(w.x[0])}</b><span>${esc(w.x[1])}</span></button></li></ul></section>`:''}`;
+  const o=$('#out');const full=[{t:sayWord(w),l:'fr'}];if((w.c=='a'||w.c=='mf')&&w.g&&w.g!=w.f)full.push({t:w.c=='mf'?(w.v?"l'":'la ')+w.g:w.g,l:'fr'});
+  o.querySelector('.say').onclick=e=>say(full,{btn:e.currentTarget});o.querySelector('.slow').onclick=()=>say(full,{slow:1});
+  o.querySelectorAll('.big .t').forEach((t,i)=>t.onclick=()=>say([{t:i==0&&w.c!='a'&&w.c!='mf'&&w.l?sayWord(w):t.querySelector('b').textContent,l:'fr'}]));
+  const pl=$('#pl .t');if(pl)pl.onclick=()=>say([{t:'les '+w.p,l:'fr'}]);
+  o.querySelector('.keep').onclick=e=>{const has=mine.some(x=>x.id==w.i);mine=has?mine.filter(x=>x.id!=w.i):[{id:w.i},...mine];store.set('dico-words',mine);e.currentTarget.textContent=has?'Save this word':'Saved';e.currentTarget.setAttribute('aria-pressed',!has)};
+  o.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>open(b.dataset.id));
+  o.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{setDir('fr');setQ(b.dataset.s);go()});
+  if(v){const show=k=>{$('#vt').innerHTML=v[k].map((f,i)=>{const x=i==2||i==5?f.replace(/^il(s?) /,(m,s)=>s?'ils, elles ':'il, elle, on '):f;const m=/^(j'|je |tu |il, elle, on |nous |vous |ils, elles )(.*)/.exec(x);return`<button lang="fr" data-f="${esc(f)}">${esc(m[1])}<b>${esc(m[2])}</b></button>`}).join('');
+      document.querySelectorAll('#when button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k==k));document.querySelectorAll('#vt button').forEach(b=>b.onclick=()=>say([{t:b.dataset.f,l:'fr'}]))};
+    show('now');document.querySelectorAll('#when button').forEach(b=>b.onclick=()=>show(b.dataset.k))}}
+const kc=w=>({m:'m',f:'f',mp:'m',fp:'f',mf:'x',v:'v'}[w.c]||'x');
+const tag=w=>`<b class="tag ${kc(w)}" lang="fr">${esc(artOf(w)+w.f)}${w.v&&/^(m|f)$/.test(w.c)&&w.l?` (${w.c})`:''}</b>`;
+
+// ---- sentence view
+let cur=null;
+async function sentence(q,n){
+  const S=C.sents(q),o=$('#out');const quick=S.length==1&&await C.translate(dir,S[0],null);
+  if(!quick){o.innerHTML=wait([dir]);paintWait()}
+  try{const R=quick?[quick]:[];if(!quick)for(const s of S){R.push(await C.translate(dir,s,mt));if(n!=seq)return}
+    if(n!=seq)return;sentView(R,0,S)}
+  catch(e){if(n==seq)o.innerHTML='<p class="said">The translator did not load. Check the internet, then try again. Words still work.</p><button class="btn go" id="again">Try again</button>',$('#again').onclick=()=>go()}}
+function sentView(R,at,S){
+  const o=$('#out'),r=R[at];if(!r)return;cur=r;
+  const nav=R.length>1?`<div class="row" style="margin-bottom:26px" id="ss">${R.map((x,i)=>`<button class="btn" aria-pressed="${i==at}">Sentence ${i+1}</button>`).join('')}</div>`:'';
+  if(r.bad){o.innerHTML=nav+'<p class="said">The translator is not good at this one. Ask a grown-up, or say it in another way.</p>';bindS();return}
+  const en=`<div class="tiles en" id="en">${r.E.map((t,i)=>tile(t.w,{c:'x'},i,{lang:0,label:''})).join('')}</div>`,fr=`<div class="tiles" id="fr">${frTiles(r.F,r.K,i=>r.odd?.includes(i)?'odd':'')}</div>`;
+  o.innerHTML=nav+(dir=='en'?en+fr:`<div class="tiles big en" style="margin-bottom:28px" id="en">${r.E.map((t,i)=>tile(t.w,{c:'x'},i,{lang:0,label:''})).join('')}</div>`+fr)+
+  `<div class="row act">${btnSay('Listen')}<button class="btn slow">Slowly</button>${dir=='en'?'<button class="btn mv">Watch the words move</button>':''}${r.F.length>2&&r.F.length<13?'<button class="btn mix">Mix it up</button>':''}</div>${noVoice()}
+  ${r.odd?.length?'<p class="note">The block with a question mark is a word I am not sure about. Look it up.</p>':''}
+  <div class="lesson"><h2>What changes in French</h2><p id="ls"></p><div class="row">${btnSay('Play the lesson')}<div class="dots">${r.S.map((_,i)=>`<button aria-label="Step ${i+1}"></button>`).join('')}</div></div></div>`;
+  const line=C.text(r.F),En=$('#en'),Fr=$('#fr');
+  const lift=(es,fs)=>{En.querySelectorAll('.t').forEach((t,i)=>t.classList.toggle('up',es.includes(i)));Fr.querySelectorAll('.t').forEach((t,i)=>t.classList.toggle('up',fs.includes(i)));for(const x of[En,Fr])x.classList.toggle('dim',!!(es.length||fs.length))};
+  const [b1,b2]=o.querySelectorAll('.say');b1.onclick=()=>{lift([],[]);say([{t:line,l:'fr'}],{btn:b1})};o.querySelector('.slow').onclick=()=>say([{t:line,l:'fr'}],{slow:1});
+  let step=0;const show=(i,up=1)=>{step=i;const s=r.S[i];$('#ls').textContent=s.say;o.querySelectorAll('.dots button').forEach((d,j)=>j==i?d.setAttribute('aria-current','step'):d.removeAttribute('aria-current'));if(up)lift(r.L.filter(l=>s.on.includes(l[1])).map(l=>l[0]),s.on)};
+  show(0,0);const one=i=>[{t:r.S[i].say,l:'en'},{t:r.S[i].fr,l:'fr'}];
+  o.querySelectorAll('.dots button').forEach((d,i)=>d.onclick=()=>{show(i);say(one(i))});
+  b2.onclick=async()=>{if(!canSpeak){show((step+1)%r.S.length);return}const L=r.S.flatMap((_,i)=>one(i));if(await say(L,{btn:b2,step:k=>k%2==0&&show(k/2)}))lift([],[])};
+  Fr.querySelectorAll('.t').forEach((t,i)=>t.onclick=()=>{lift(r.L.filter(l=>l[1]==i).map(l=>l[0]),[i]);say([{t:bare(r.F[i].w).replace(/'$/,''),l:'fr'}]);peek(r.F[i].k)});
+  En.querySelectorAll('.t').forEach((t,i)=>t.onclick=()=>{const f=r.L.filter(l=>l[0]==i).map(l=>l[1]).sort((a,b)=>a-b);lift([i],f);if(f.length)say([{t:f.map(j=>bare(r.F[j].w)).join(' ').replace(/' /g,"'"),l:'fr'}])});
+  const mv=o.querySelector('.mv');if(mv){mv.onclick=()=>{lift([],[]);move(En,Fr,r,900)};move(En,Fr,r,520)}
+  const mx=o.querySelector('.mix');if(mx)mx.onclick=()=>mix(r,R,at,S);
+  bindS();
+  function bindS(){document.querySelectorAll('#ss button').forEach((b,i)=>b.onclick=()=>{hush();sentView(R,i,S)})}}
+function peek(k){const x=C.lookup(k,'fr')[0];let p=$('#peek');if(!p){p=document.createElement('p');p.id='peek';p.className='note';$('#out .act').after(p)}
+  p.innerHTML=x?`<button class="pill">${tag(x.w)} ${esc(x.w.e[0])}${x.l?`<i>, ${esc(x.l)}</i>`:''}. See the word</button>`:'';const b=p.querySelector('button');if(b)b.onclick=()=>open(x.w.i)}
+// the French blocks start above their English partner, then hop to their own place
+function move(En,Fr,r,ms){if(calm||!Fr.animate)return;const e=[...En.children].map(x=>x.getBoundingClientRect());
+  [...Fr.children].forEach((t,i)=>{const l=r.L.find(l=>l[1]==i),b=t.getBoundingClientRect();const from=l&&e[l[0]];const x=from?from.left+from.width/2-b.left-b.width/2:0,y=from?from.top-b.top+8:-60;
+    t.animate([{transform:`translate(${x}px,${y}px) scale(.6)`,opacity:0},{transform:`translate(${x}px,${y+14}px) scale(.8)`,opacity:1,offset:.25},{transform:`translate(${x*.35}px,-16px) scale(1.03)`,offset:.75},{transform:'none'}],{duration:ms*1.5,delay:i*ms*.16,easing:'cubic-bezier(.3,.7,.3,1)',fill:'backwards'})})}
+// put the blocks back in order
+function mix(r,R,at,S){hush();const o=$('#out'),n=r.F.length;let bag=r.F.map((_,i)=>i),put=[];do bag.sort(()=>Math.random()-.5);while(n>1&&bag.every((x,i)=>x==i));
+  const T=(i,c='')=>tile(r.F[i].w.replace(/[.!?,]+$/,''),r.K[i],i,{label:'',cls:c});
+  const draw=msg=>{const done=put.length==n;o.innerHTML=`<p class="said">${esc(C.text(r.E))}</p><div class="tiles slots ${done&&msg?'hop':''}">${put.map(i=>T(i)).join('')}</div><div class="tiles" id="bag">${bag.filter(i=>!put.includes(i)).map(i=>T(i)).join('')}</div><p class="said" style="margin-top:26px">${msg||'Tap the blocks in the French order.'}</p><div class="row"><button class="btn ${done?'go':''}" id="bk">${done?'See the lesson':'Stop'}</button></div>`;
+    $('#bk').onclick=()=>sentView(R,at,S);
+    o.querySelectorAll('#bag .t').forEach(t=>t.onclick=()=>{const i=+t.dataset.i,w=x=>bare(r.F[x].w).toLowerCase();if(w(i)==w(put.length)){const real=put.length;if(i!=real){const z=bag.indexOf(real),y=bag.indexOf(i);bag[z]=i;bag[y]=real}put.push(real);const end=put.length==n;draw(end?'Yes! That is the French order.':'');say([{t:end?C.text(r.F):bare(r.F[real].w).replace(/'$/,''),l:'fr'}])}
+      else t.animate?.([{transform:'none'},{transform:'translateX(-8px)'},{transform:'translateX(8px)'},{transform:'none'}],{duration:260})});
+    o.querySelectorAll('.slots .t').forEach(t=>t.onclick=()=>{if(put.length<n){put=put.slice(0,[...t.parentNode.children].indexOf(t));draw()}})};draw()}
+
+// ---- look up
+function setDir(d){dir=d;document.querySelectorAll('.dir button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d==d));$('.keys[data-for=q]').hidden=d!='fr';$('#q').lang=d}
+function grow(t){t.style.height='auto';t.style.height=t.scrollHeight+'px'}
+function setQ(v){const q=$('#q');q.value=v;grow(q);$('#qx').hidden=!v}
+function open(id){hush();const w=C.get(id);if(!w)return;tabTo('look');seq++;setQ(dir=='en'?w.e[0]:w.f);$('#sug').innerHTML='';wordView(w,'',dir);home(0);history.replaceState(null,'','#w-'+id);scrollTo({top:0,behavior:calm?'auto':'smooth'})}
+let timer;
+function go(typing){const v=tidy($('#q').value),n=++seq;$('#qx').hidden=!$('#q').value;clearTimeout(timer);
+  if(!v){$('#sug').innerHTML='';$('#out').innerHTML='';home(1);return}
+  home(0);const many=/\s/.test(v);let hit=C.lookup(v,dir);
+  if(!hit.length){const o=dir=='en'?'fr':'en',h2=many?[]:C.lookup(v,o);const g=C.guess(v);if(h2.length&&!C.suggest(v,dir,1).length||many&&g==o){setDir(o);hit=C.lookup(v,dir)}}
+  const sg=C.suggest(v,dir).filter(s=>!hit.length||s.w!==hit[0].w);
+  $('#sug').innerHTML=many&&!sg.length?'':sg.map(s=>`<button data-id="${s.w.i}">${esc(dir=='en'?(s.s||s.w.e[0]):s.w.f)} <i>${esc(dir=='en'?artOf(s.w)+s.w.f:s.w.e[0])}</i></button>`).join('');
+  document.querySelectorAll('#sug button').forEach(b=>b.onclick=()=>open(b.dataset.id));
+  if(hit.length){hush();wordView(hit[0].w,hit[0].l&&dir=='fr'?`“${v}”, ${hit[0].l}`:'',dir);return}
+  if(many){timer=setTimeout(()=>sentence(v,n),typing?600:0);return}
+  if(!typing||!sg.length){timer=setTimeout(()=>{if(n!=seq)return;$('#out').innerHTML=`<p class="said">${sg.length?'Did you mean one of these words?':'I do not have this word in my list.'}</p><button class="btn go" id="tr">Ask the translator</button>`;$('#tr').onclick=()=>sentence(v,seq)},typing?700:0)}else $('#out').innerHTML=''}
+function home(on){const h=$('#home');h.hidden=!on;if(!on||h.innerHTML)return;
+  h.innerHTML=`<h2>Sentences that surprise people</h2><ul class="more">${LES.map(l=>`<li><button data-l="${l.id}">${esc(l.E.join(' '))}</button></li>`).join('')}</ul><section><h2>Words by topic</h2><div class="row">${TOP.map(([k,n])=>`<button class="pill" data-t="${k}">${n}</button>`).join('')}</div></section>`;
+  h.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{setDir('en');setQ(LES.find(l=>l.id==b.dataset.l).E.join(' '));go();scrollTo(0,0)});
+  h.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>topic(b.dataset.t))}
+function topic(t){hush();seq++;setQ('');$('#sug').innerHTML='';home(0);const ws=C.W.filter(w=>w.t==t);
+  $('#out').innerHTML=`<h2>${TOP.find(x=>x[0]==t)[1]}</h2><ul class="more" style="max-width:none;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:2px 24px">${ws.map(w=>`<li><button data-id="${w.i}">${tag(w)}<span>${esc(w.e[0])}</span></button></li>`).join('')}</ul>`;
+  document.querySelectorAll('#out [data-id]').forEach(b=>b.onclick=()=>open(b.dataset.id));history.replaceState(null,'','#t-'+t);scrollTo(0,0)}
+const TOP=[['school','At school'],['people','Family and people'],['animals','Animals'],['food','Food and drink'],['home','At home'],['clothes','Clothes'],['colours','Colours and shapes'],['time','Time and dates'],['nature','Weather and nature'],['places','Places and travel'],['play','Sports and games'],['body','The body'],['jobs','Jobs'],['ideas','Feelings and ideas'],['describe','Describing words'],['verbs','Action words'],['small','Little words'],['phrases','Useful phrases']];
+
+// ---- check my work
+let cseq=0,ctimer,tries=0,last='';
+async function runCheck(){const en=tidy($('#ce').value),fr=tidy($('#cf').value),n=++cseq,o=$('#cout');store.set('dico-check',[en,fr]);
+  if(!fr){o.innerHTML='';return}
+  if(!o.innerHTML||!(prog.en==1&&prog.fr==1)){o.innerHTML=wait(['en','fr']);paintWait()}
+  try{const r=await C.check(en,fr,mt);if(n==cseq){if(en!=last){tries=0;last=en}else if(r.H.length)tries++;checkView(r,en)}}
+  catch(e){if(n==cseq){o.innerHTML='<p class="said">The checker did not load. Check the internet, then try again.</p><button class="btn go">Try again</button>';o.querySelector('button').onclick=runCheck}}}
+function checkView(r,en){const o=$('#cout'),fixes=r.H.flatMap(h=>h.on),n=r.H.length;
+  // a wrong little word keeps its own colour, so the clash can be seen
+  r.H.forEach(h=>h.type=='gender'&&h.on.forEach(i=>r.K[i]=FORM(r.F[i].k)));
+  const head=n?`${n} ${n==1?'thing':'things'} to look at. Tap a question mark.`:r.ok==2?'Yes! That is just how to say it.':r.ok==1?(en?'Your French says what you want to say.':'I see nothing to fix.'):'I am not sure about this one. Read what your French says. Is it what you want?';
+  o.innerHTML=`<p class="said"><b>${head}</b></p><div class="tiles ${n?'':'hop'}" id="mt">${frTiles(r.F,r.K,i=>fixes.includes(i)?'fix':'')}</div>
+  ${r.really?`<p class="note" style="font-size:19px">Your French says: <b>${esc(r.really)}</b></p>`:''}
+  <div class="row act">${btnSay('Hear your French',n?'':'go')}${n&&tries>=3&&r.T&&!r.T.bad?'<button class="btn" id="ans">Show me one way to say it</button>':''}${!n&&en?'<button class="btn" id="les">See what changes in French</button>':''}</div><div id="hint"></div>`;
+  o.querySelector('.say').onclick=e=>say([{t:C.text(r.F),l:'fr'}],{btn:e.currentTarget});
+  const al=$('#ans'),le=$('#les');const toL=()=>{tabTo('look');setDir('en');setQ(en);go();scrollTo(0,0)};if(al)al.onclick=toL;if(le)le.onclick=toL;
+  const hint=k=>{const h=r.H[k];document.querySelectorAll('#mt .t').forEach((t,i)=>t.classList.toggle('up',h.on.includes(i)));
+    $('#hint').innerHTML=`<div class="hint"><p>${esc(h.say)}</p><div class="row">${h.find?`<button class="btn go" id="fd">Search “${esc(h.find)}”</button>`:''}${btnSay('Hear the hint','')}${n>1?`<button class="btn" id="nx">Next hint</button>`:''}</div><div class="found" id="fo"></div></div>`;
+    $('#hint .say').onclick=e=>say([{t:h.say,l:'en'}],{btn:e.currentTarget});const nx=$('#nx');if(nx)nx.onclick=()=>hint((k+1)%n);
+    const fd=$('#fd');if(fd)fd.onclick=()=>{const f=C.lookup(h.find,h.d).slice(0,5);$('#fo').innerHTML=f.map(x=>`<div class="row"><div class="tiles mini">${wordTiles(x.w)}</div><button class="pill" data-id="${x.w.i}">${esc(x.w.e[0])}${x.w.h?', '+esc(x.w.h):''}. See more</button></div>`).join('')||'<p>Not in my list. Ask your teacher for this one.</p>';
+      $('#fo').querySelectorAll('.t').forEach(t=>t.onclick=()=>say([{t:t.querySelector('b').textContent,l:'fr'}]));$('#fo').querySelectorAll('.pill').forEach(b=>b.onclick=()=>open(b.dataset.id))}};
+  document.querySelectorAll('#mt .t').forEach((t,i)=>t.onclick=()=>{const k=r.H.findIndex(h=>h.on.includes(i));if(k>=0)hint(k);else say([{t:bare(r.F[i].w).replace(/'$/,''),l:'fr'}])});
+  if(n)hint(0)}
+
+// ---- my words
+let cover=false;
+function mineView(){const o=$('#mine'),ws=mine.map(x=>C.get(x.id)).filter(Boolean);
+  o.innerHTML=ws.length?`<p class="said"><b>${ws.length} ${ws.length==1?'word':'words'} saved on this device</b></p><button class="btn" id="cv" aria-pressed="${cover}">${cover?'Show the French':'Cover the French'}</button><div class="words ${cover?'cover':''}">${ws.map(w=>`<div class="row"><div class="tiles mini fr" data-w="${w.i}">${wordTiles(w)}</div><button class="pill" data-id="${w.i}">${esc(w.e[0])}</button><button class="btn" data-rm="${w.i}">Remove</button></div>`).join('')}</div>`
+  :'<p class="said"><b>No words here yet.</b></p><p>Look up a word and press “Save this word”. Then cover the French and test yourself before a quiz.</p><button class="btn go" id="gl">Look up a word</button>';
+  const g=$('#gl');if(g)g.onclick=()=>tabTo('look');const c=$('#cv');if(c)c.onclick=()=>{cover=!cover;mineView()};
+  o.querySelectorAll('.fr').forEach(f=>f.onclick=()=>{f.style.filter='none';say([{t:sayWord(C.get(f.dataset.w)),l:'fr'}])});
+  o.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>open(b.dataset.id));
+  o.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{mine=mine.filter(x=>x.id!=b.dataset.rm);store.set('dico-words',mine);mineView()})}
+
+function tabTo(t){if(t!=tab)hush();tab=t;document.body.dataset.tab=t;for(const k of['look','check','mine'])$('#'+k).hidden=k!=t;document.querySelectorAll('nav button').forEach(b=>b.dataset.go==t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+  if(t=='mine')mineView();document.querySelectorAll('textarea').forEach(grow);if(t=='check'&&!$('#cout').innerHTML&&$('#cf').value)runCheck()}
+// ---- start
+document.querySelectorAll('.keys').forEach(k=>{k.innerHTML=KEYS.map(c=>`<button aria-label="Type ${c}">${c}</button>`).join('');k.onpointerdown=e=>e.preventDefault();k.onclick=e=>{const c=e.target.closest('button')?.textContent;if(!c)return;const t=$('#'+k.dataset.for);const a=t.selectionStart??t.value.length;t.setRangeText(c,a,t.selectionEnd??a,'end');t.dispatchEvent(new Event('input'))}});
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tabTo(b.dataset.go);history.replaceState(null,'','#'+b.dataset.go)});
+document.querySelectorAll('.dir button').forEach(b=>b.onclick=()=>{const was=dir;setDir(b.dataset.d);if(was!=dir&&cur&&$('#fr')&&$('#q').value)setQ(C.text(dir=='fr'?cur.F:cur.E));go()});
+$('#qx').onclick=()=>{hush();setQ('');go();$('#q').focus();history.replaceState(null,'','#look')};
+let LES;
+const start=async s=>{const[words,verbs,lexicon,lessons]=await Promise.all(['words.json','verbs.json','lexicon.json','lessons.json'].map(f=>get('./'+f)));LES=lessons;C=make({words,verbs,lexicon,lessons});
+  $('#q').oninput=()=>{grow($('#q'));history.replaceState(null,'','#look');go(1)};$('#q').onkeydown=e=>{if(e.key=='Enter'&&!e.shiftKey){e.preventDefault();go()}};
+  for(const i of['#ce','#cf']){$(i).oninput=()=>{grow($(i));clearTimeout(ctimer);ctimer=setTimeout(runCheck,900)};$(i).onkeydown=e=>{if(e.key=='Enter'){e.preventDefault();clearTimeout(ctimer);runCheck()}}}
+  const c=s?.c||store.get('dico-check',["It's my stuffed bunny.","C'est ma étouffant lapin."]);$('#ce').value=c[0];$('#cf').value=c[1];
+  const h=decodeURIComponent(location.hash.slice(1));const typed=$('#q').value;
+  if(typed){home(0);go()}else if(s?.q){setDir(s.d);setQ(s.q);go()}else if(h.startsWith('w-')&&C.get(h.slice(2)))open(h.slice(2));else if(h.startsWith('t-')&&TOP.some(t=>t[0]==h.slice(2)))topic(h.slice(2));
+  else{setQ(LES[0].E.join(' '));go();home(1)}
+  tabTo(s?.t||(['check','mine'].includes(h)?h:'look'));
+  self.claude?.hot?.snapshot(()=>({q:$('#q').value,d:dir,t:tab,c:[$('#ce').value,$('#cf').value]}))};
+const boot=s=>start(s).catch(()=>{$('#out').innerHTML='<p class="said">The dictionary did not load. Check the internet, then open the page again.</p>'});
+const hot=self.claude?.hot;hot?.ready?hot.ready(boot):boot();

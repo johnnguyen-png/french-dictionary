@@ -1,0 +1,33 @@
+[
+{"id":"stuffed-bunny","E":["My","stuffed","bunny","is","blue."],"F":["Mon","lapin","en peluche","est","bleu."],"K":["m","m","x","v","m"],"L":[[0,0],[1,2],[2,1],[3,3],[4,4]],"S":[
+ {"say":"English says stuffed first, then bunny. French says bunny first, then the word for a soft toy.","on":[1,2],"fr":"lapin en peluche"},
+ {"say":"Bunny is a masculine word in French. So the word for my is masculine too.","on":[0,1],"fr":"mon lapin"},
+ {"say":"The colour has to match the bunny. It is masculine, so blue keeps its short form.","on":[1,4],"fr":"bleu"}]},
+{"id":"ten-years-old","E":["I","am","ten","years old."],"F":["J'","ai","dix","ans."],"K":["x","v","x","mp"],"L":[[0,0],[1,1],[2,2],[3,3]],"S":[
+ {"say":"English says you are an age. French says you have years. So the verb is have.","on":[0,1],"fr":"j'ai"},
+ {"say":"French stops after the word for years. There is no word for old.","on":[2,3],"fr":"dix ans"}]},
+{"id":"i-am-hungry","E":["I","am","hungry."],"F":["J'","ai","faim."],"K":["x","v","f"],"L":[[0,0],[1,1],[2,2]],"S":[
+ {"say":"English says I am hungry. French says I have hunger.","on":[0,1,2],"fr":"j'ai faim"},
+ {"say":"Thirsty, hot, cold and afraid work the same way. This one is: I am cold.","on":[1],"fr":"j'ai froid"}]},
+{"id":"i-miss-you","E":["I","miss","you,","Grandma."],"F":["Tu","me","manques,","grand-maman."],"K":["x","x","v","f"],"L":[[0,1],[1,2],[2,0],[3,3]],"S":[
+ {"say":"This sentence turns around. In French, the person you miss comes first.","on":[0],"fr":"tu"},
+ {"say":"Then comes the word for me, before the verb. It says: you are missing to me.","on":[1,2],"fr":"tu me manques"}]},
+{"id":"the-red-car","E":["I","like","the","red","car."],"F":["J'","aime","la","voiture","rouge."],"K":["x","v","f","f","f"],"L":[[0,0],[1,1],[2,2],[3,4],[4,3]],"S":[
+ {"say":"English says red, then car. French says car, then red. Colours always come after the thing.","on":[3,4],"fr":"voiture rouge"},
+ {"say":"Car is a feminine word in French. So the word for the is feminine too.","on":[2,3],"fr":"la voiture"}]},
+{"id":"i-do-not-like-onions","E":["I","do not","like","onions."],"F":["Je","n'","aime","pas","les","oignons."],"K":["x","x","v","x","mp","mp"],"L":[[0,0],[1,1],[1,3],[2,2],[3,5]],"S":[
+ {"say":"To say not, French puts two little words around the verb. One goes before it, and one goes after it.","on":[1,2,3],"fr":"n'aime pas"},
+ {"say":"English says onions. French needs the word for the, even here.","on":[4,5],"fr":"les oignons"}]},
+{"id":"she-gives-me-a-book","E":["She","gives","me","a","book."],"F":["Elle","me","donne","un","livre."],"K":["x","x","v","m","m"],"L":[[0,0],[1,2],[2,1],[3,3],[4,4]],"S":[
+ {"say":"English puts me after the verb. French puts it before the verb.","on":[1,2],"fr":"elle me donne"},
+ {"say":"Book is a masculine word in French. So the word for a is masculine too.","on":[3,4],"fr":"un livre"}]},
+{"id":"long-hair","E":["She","has","long","hair."],"F":["Elle","a","les","cheveux","longs."],"K":["x","v","mp","mp","mp"],"L":[[0,0],[1,1],[2,4],[3,3]],"S":[
+ {"say":"In English, hair is one thing. In French, you count every hair, so it is more than one.","on":[2,3],"fr":"les cheveux"},
+ {"say":"The word for long comes after hair. It gets an s, because there is more than one.","on":[3,4],"fr":"cheveux longs"}]},
+{"id":"the-weather","E":["What","is","the","weather","like?"],"F":["Quel","temps","fait-","il?"],"K":["m","m","v","x"],"L":[[0,0],[1,2],[3,1]],"S":[
+ {"say":"French uses the verb make for the weather. Word for word, it says: what weather does it make?","on":[2,3],"fr":"fait-il"},
+ {"say":"The word for weather is also the word for time. The sentence tells you which one it is.","on":[1],"fr":"temps"}]},
+{"id":"moms-car","E":["My","mom's","car","is","black."],"F":["La","voiture","de","ma","mère","est","noire."],"K":["f","f","x","f","f","v","f"],"L":[[0,3],[1,4],[1,2],[2,1],[3,5],[4,6]],"S":[
+ {"say":"French has no apostrophe s for owning something. It turns the words around: the car of my mother.","on":[0,1,2,3,4],"fr":"la voiture de ma mère"},
+ {"say":"Car is feminine. So the word for black takes an e at the end.","on":[1,6],"fr":"la voiture est noire"}]}
+]
