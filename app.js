@@ -145,37 +145,31 @@ function go(typing){const v=tidy($('#q').value),n=++seq;$('#qx').hidden=!$('#q')
   document.querySelectorAll('#sug button').forEach(b=>b.onclick=()=>open(b.dataset.id));
   if(hit.length){hush();wordView(hit[0].w,hit[0].l&&dir=='fr'?`“${v}”, ${hit[0].l}`:'',dir);return}
   if(many){timer=setTimeout(()=>sentence(v,n),typing?600:0);return}
-  if(!typing||!sg.length){timer=setTimeout(()=>{if(n!=seq)return;$('#out').innerHTML=`<div class="pal" style="margin-bottom:22px">${toy('chick','pop')}<p class="said">${sg.length?'Did you mean one of these words?':'I do not have this word in my list.'}</p></div><button class="btn go" id="tr">Ask the translator</button>`;$('#tr').onclick=()=>sentence(v,seq)},typing?700:0)}else $('#out').innerHTML=''}
-function home(on){const h=$('#home');h.hidden=!on;if(!on||h.innerHTML)return;
-  h.innerHTML=`<div class="fair" id="fair"><img class="leg" src="${src('stand')}" alt="" draggable="false"><img class="rim" src="${src('wheel')}" alt="" draggable="false"><div class="spin">${TOP.map(([k,n])=>`<button data-t="${k}"><img src="${src('seat-'+k)}" alt="" draggable="false"><span>${n}</span></button>`).join('')}</div><button class="btn turn">Turn the wheel</button></div>
-  <section class="first"><h2>Sentences that surprise people</h2><ul class="more">${LES.map(l=>`<li><button data-l="${l.id}">${esc(l.E.join(' '))}</button></li>`).join('')}</ul></section>
-  <section class="all"><h2>All the topics</h2><div class="row">${TOP.map(([k,n])=>`<button class="pill" data-t="${k}">${n}</button>`).join('')}</div></section>`;
-  wheel($('#fair'));
-  h.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{setDir('en');setQ(LES.find(l=>l.id==b.dataset.l).E.join(' '));go();scrollTo(0,0)});
-  h.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>topic(b.dataset.t))}
+  if(!typing||!sg.length){timer=setTimeout(()=>{if(n!=seq)return;$('#out').innerHTML=`<div class="pal" style="margin-bottom:22px">${toy('chick','pop')}<p class="said">${sg.length?'Did you mean one of these words?':'I do not have this word in my list.'}</p></div><button class="btn go" id="tr">Ask the translator</button>`;$('#tr').onclick=()=>sentence(v,seq)},typing?700:0)}else{$('#out').innerHTML='';home(1)}}
+function home(on){const h=$('#home');h.hidden=!on;$('#back').hidden=!!on;if(!on||h.innerHTML)return;
+  h.innerHTML=`<div class="fair" id="fair"><img class="leg" src="${src('stand')}" alt="" draggable="false"><img class="rim" src="${src('wheel')}" alt="" draggable="false"><div class="spin">${TOP.map(([k,,n])=>`<button data-t="${k}"><img src="${src('seat-'+k)}" alt="" draggable="false"><span>${n}</span></button>`).join('')}</div></div>`;
+  wheel($('#fair'));h.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>topic(b.dataset.t))}
+const toWheel=()=>{hush();setQ('');go();history.replaceState(null,'','#look');scrollTo(0,0)};
 // the wheel: push it and it rolls on; the seats hang and swing
-function wheel(f){const B=[...f.querySelectorAll('.spin button')],n=B.length;let a=-.12,v=0,s=0,sv=0,raf=0,t0=0,last=0,far=0,go=null;
+function wheel(f){const B=[...f.querySelectorAll('.spin button')],n=B.length;let a=-.12,v=0,s=0,sv=0,raf=0,t0=0,last=0,far=0;
   const put=()=>{const R=parseFloat(getComputedStyle(f.querySelector('.rim')).width)/2.15;f.style.setProperty('--a',a);B.forEach((b,i)=>{const x=a+i*2*Math.PI/n-Math.PI/2;b.style.transform=`translate(${(Math.cos(x)*R).toFixed(1)}px,${(Math.sin(x)*R).toFixed(1)}px) rotate(${(s*(1+.25*Math.sin(i*2.4))).toFixed(4)}rad)`})};
-  const tick=t=>{const d=Math.min(.033,(t-t0)/1000||.016);t0=t;if(go!=null){const g=go-a;v=g*4;if(Math.abs(g)<.002){a=go;go=null;v=0}}
+  const tick=t=>{const d=Math.min(.033,(t-t0)/1000||.016);t0=t;
     if(!f.classList.contains('on')){a+=v*d;v*=Math.exp(-1.5*d)}sv+=(-60*s-5*sv-9*v)*d;s+=sv*d;s=Math.max(-.5,Math.min(.5,s));put();
     if(Math.abs(v)>.004||Math.abs(s)>.002||Math.abs(sv)>.01||f.classList.contains('on'))raf=requestAnimationFrame(tick);else{raf=0;s=0;put()}};
   const wake=()=>{if(!raf&&f.isConnected){t0=performance.now();raf=requestAnimationFrame(tick)}};
   const cen=()=>{const q=f.getBoundingClientRect(),c=getComputedStyle(f.querySelector('.spin'));return[q.left+parseFloat(c.left),q.top+parseFloat(c.top)]};
-  let c,p,tt;f.onpointerdown=e=>{if(e.target.closest('.turn')||e.button)return;c=cen();p=Math.atan2(e.clientY-c[1],e.clientX-c[0]);tt=e.timeStamp;far=0;v=0;go=null;last=e.pointerId};
+  let c,p,tt;f.onpointerdown=e=>{if(e.button||innerWidth<=560)return;c=cen();p=Math.atan2(e.clientY-c[1],e.clientX-c[0]);tt=e.timeStamp;far=0;v=0;last=e.pointerId};
   f.onpointermove=e=>{if(e.pointerId!==last)return;const q=Math.atan2(e.clientY-c[1],e.clientX-c[0]);let d=q-p;if(d>Math.PI)d-=2*Math.PI;if(d<-Math.PI)d+=2*Math.PI;far+=Math.abs(d);if(far>.025&&!f.classList.contains('on')){f.classList.add('on');f.setPointerCapture(last);wake()}
     if(f.classList.contains('on')){a+=d;const dt=Math.max(.008,(e.timeStamp-tt)/1000);v=v*.6+.4*Math.max(-5,Math.min(5,d/dt));if(calm)put()}p=q;tt=e.timeStamp};
   const end=e=>{if(e.pointerId!==last)return;last=0;f.classList.remove('on');if(calm)v=0;else wake()};f.onpointerup=end;f.onpointercancel=end;
-  f.addEventListener('click',e=>{if(far>.025&&!e.target.closest('.turn')){e.stopPropagation();e.preventDefault()}far=0},true);
-  f.querySelector('.turn').onclick=()=>{far=0;const d=6*2*Math.PI/n;if(calm){a+=d;put()}else{go=(go??a)+d;wake()}};
-  // a seat reached with the Tab key comes round to where it can be seen
-  B.forEach((b,i)=>b.onfocus=()=>{if(!b.matches(':focus-visible'))return;const w=-i*2*Math.PI/n-.35;const g=w+Math.round((a-w)/(2*Math.PI))*2*Math.PI;f.scrollLeft=0;if(calm){a=g;put()}else{go=g;wake()}});
+  f.addEventListener('click',e=>{if(far>.025){e.stopPropagation();e.preventDefault()}far=0},true);
   addEventListener('resize',put);put();if(!calm){a-=.5;v=.75;wake()}}
 function topic(t,pick=''){hush();seq++;if(!pick){setQ('');$('#sug').innerHTML=''}home(0);const all=C.W.filter(w=>w.t==t),ws=all.filter(w=>!pick||kc(w)==pick),A=ws.filter(w=>PIC[w.i]),B=ws.filter(w=>!PIC[w.i]);
   $('#out').innerHTML=`<h2>${TOP.find(x=>x[0]==t)[1]}</h2>${bar(all,pick)}${A.length?`<ul class="shelf">${A.map(w=>`<li><button data-id="${w.i}">${toy(PIC[w.i])}${tag(w)}<span>${esc(w.e[0])}</span></button></li>`).join('')}</ul>`:''}
   ${B.length?`<ul class="more sheet list cols">${B.map(w=>`<li><button data-id="${w.i}">${tag(w)}<span>${esc(w.e[0])}</span></button></li>`).join('')}</ul>`:''}`;
   document.querySelectorAll('#out [data-id]').forEach(b=>b.onclick=()=>open(b.dataset.id));document.querySelectorAll('#out .sift button').forEach(b=>b.onclick=()=>{const y=scrollY;topic(t,b.dataset.k);scrollTo(0,y);$(`#out .sift [data-k="${b.dataset.k}"]`)?.focus({preventScroll:true})});
   history.replaceState(null,'','#t-'+t);if(!pick)scrollTo(0,0)}
-const TOP=[['school','At school'],['people','Family and people'],['animals','Animals'],['food','Food and drink'],['home','At home'],['clothes','Clothes'],['colours','Colours and shapes'],['time','Time and dates'],['nature','Weather and nature'],['places','Places and travel'],['play','Sports and games'],['body','The body'],['jobs','Jobs'],['ideas','Feelings and ideas'],['describe','Describing words'],['verbs','Action words'],['small','Little words'],['phrases','Useful phrases']];
+const TOP=[['school','At school','School'],['people','Family and people','Family'],['animals','Animals','Animals'],['food','Food and drink','Food'],['home','At home','Home'],['clothes','Clothes','Clothes'],['colours','Colours and shapes','Colours'],['time','Time and dates','Time'],['nature','Weather and nature','Nature'],['places','Places and travel','Places'],['play','Sports and games','Games'],['body','The body','Body'],['jobs','Jobs','Jobs'],['ideas','Feelings and ideas','Feelings'],['describe','Describing words','Describing'],['verbs','Action words','Actions'],['small','Little words','Little words'],['phrases','Useful phrases','Phrases']];
 
 // ---- check my work
 let cseq=0,ctimer,tries=0,last='';
@@ -215,11 +209,14 @@ function tabTo(t){if(t!=tab)hush();tab=t;document.body.dataset.tab=t;for(const k
   if(t=='mine')mineView();document.querySelectorAll('textarea').forEach(grow);if(t=='check'&&!$('#cout').innerHTML&&$('#cf').value)runCheck()}
 // ---- start
 document.querySelectorAll('.keys').forEach(k=>{k.innerHTML=KEYS.map(c=>`<button aria-label="Type ${c}">${c}</button>`).join('');k.onpointerdown=e=>e.preventDefault();k.onclick=e=>{const c=e.target.closest('button')?.textContent;if(!c)return;const t=$('#'+k.dataset.for);const a=t.selectionStart??t.value.length;t.setRangeText(c,a,t.selectionEnd??a,'end');t.dispatchEvent(new Event('input'))}});
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tabTo(b.dataset.go);history.replaceState(null,'','#'+b.dataset.go)});
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{if(b.dataset.go=='look'&&tab=='look')return toWheel();tabTo(b.dataset.go);history.replaceState(null,'','#'+b.dataset.go)});
 document.querySelectorAll('.dir button').forEach(b=>b.onclick=()=>{const was=dir;setDir(b.dataset.d);if(was!=dir&&cur&&$('#fr')&&$('#q').value)setQ(C.text(dir=='fr'?cur.F:cur.E));go()});
 $('#qx').onclick=()=>{hush();setQ('');go();$('#q').focus();history.replaceState(null,'','#look')};
+$('#back').onclick=toWheel;
 let LES;
-const start=async s=>{const[words,verbs,lexicon,lessons,pics]=await Promise.all(['words.json','verbs.json','lexicon.json','lessons.json','pics.json'].map(f=>get('./'+f)));LES=lessons;PIC=pics;C=make({words,verbs,lexicon,lessons});
+const start=async s=>{const[words,verbs,lexicon,lessons,pics]=await Promise.all(['words.json','verbs.json','lexicon.json','lessons.json','pics.json'].map(f=>get('./'+f)));LES=lessons;PIC=pics;
+  $('#list').innerHTML=`<h2>Sentences that surprise people</h2><ul class="more">${LES.map(l=>`<li><button data-l="${l.id}">${esc(l.E.join(' '))}</button></li>`).join('')}</ul>`;
+  document.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{setDir('en');setQ(LES.find(l=>l.id==b.dataset.l).E.join(' '));go();scrollTo(0,0)});C=make({words,verbs,lexicon,lessons});
   $('#q').oninput=()=>{grow($('#q'));history.replaceState(null,'','#look');go(1)};$('#q').onkeydown=e=>{if(e.key=='Enter'&&!e.shiftKey){e.preventDefault();go()}};
   for(const i of['#ce','#cf']){$(i).oninput=()=>{grow($(i));clearTimeout(ctimer);ctimer=setTimeout(runCheck,900)};$(i).onkeydown=e=>{if(e.key=='Enter'){e.preventDefault();clearTimeout(ctimer);runCheck()}}}
   const c=s?.c||store.get('dico-check',["It's my stuffed bunny.","C'est ma étouffant lapin."]);$('#ce').value=c[0];$('#cf').value=c[1];
