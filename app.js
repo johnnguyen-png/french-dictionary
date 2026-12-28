@@ -8,7 +8,7 @@ const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{re
 const ic={say:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 9v6h4l6 5V4L7 9z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.7 5.8a9 9 0 0 1 0 12.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'};
 const KEYS='é è ê à â ç î ï ô ù û œ'.split(' ');
 const get=f=>fetch(new URL(f,import.meta.url)).then(r=>{if(!r.ok)throw Error(f);return r.json()});
-let C,PIC={},dir='en',tab='look',seq=0;let mine=store.get('dico-words',[]);
+let C,PIC={},dir='en',tab='check',seq=0;let mine=store.get('dico-words',[]);
 
 // ---- the translator: a worker when the browser allows it, otherwise on this page
 let wk,direct,mid=0;const asks=new Map(),prog={};
@@ -51,6 +51,7 @@ function wordTiles(w){
   if(w.c=='mf')return w.v?tile(sayWord(w),{c:'x'},0,{label:'the same for everyone'}):tile('le '+w.f,{c:'m'},0,{label:'boy or man'})+tile('la '+w.f,{c:'f'},1,{label:'girl or woman'});
   if(w.c=='a')return w.g==w.f?tile(w.f,{c:'m'},0,{label:'masculine'})+tile(w.g,{c:'f'},1,{label:'feminine, the same word'}):tile(w.f,{c:'m'},0,{label:'with a masculine word'})+tile(w.g,{c:'f'},1,{label:'with a feminine word'});
   return(a?tile(a,{c:g,p},0,{join:j,label:''}):'')+tile(w.f,{c:g,p},1)}
+const SAVED='<span>Saved<span class="where"> in Write and check</span></span>';
 function wordView(w,form,d){
   const sib=C.same(w,d).slice(0,6),v=C.V.get(w.f),saved=mine.some(x=>x.id==w.i);
   const notes=[];
@@ -64,7 +65,7 @@ function wordView(w,form,d){
   ${w.s?`<p class="note" style="margin-top:14px">It sounds a bit like <b>${esc(w.s)}</b></p>`:''}
   ${notes.length?`<p class="note">${notes.join(' ')}</p>`:''}<div class="row put"><button class="btn" id="put"></button></div></div>
   ${PIC[w.i]?`<button class="pic" aria-label="Hear the word">${toy(PIC[w.i],'pop')}</button>`:''}</div>
-  <div class="row act">${btnSay()}<button class="btn slow">Slowly</button><button class="btn keep" aria-pressed="${saved}">${saved?'Saved':'Save this word'}</button></div>${noVoice()}
+  <div class="row act">${btnSay()}<button class="btn slow">Slowly</button><button class="btn keep" aria-pressed="${saved}">${saved?SAVED:'Save this word'}</button></div>${noVoice()}
   ${w.p&&/^(m|f)$/.test(w.c)?`<section><h2>More than one</h2><div class="tiles mini" id="pl">${tile('les '+w.p,{c:w.c,p:1},0,{label:''})}</div></section>`:''}
   ${sib.length?`<section><h2>${d=='en'?`Other French words for “${esc(w.e[0])}”`:'It can also mean'}</h2><ul class="more sheet list">${sib.map(x=>`<li><button data-id="${x.i}">${tag(x)}<span>${esc(x.e[0])}${x.h?', '+esc(x.h):''}</span></button></li>`).join('')}</ul></section>`:''}
   ${v?`<section><h2>Who does it, and when?</h2><div class="row" id="when">${[['now','Now'],['did','Already done'],['was','Was doing'],['will','Later']].map(([k,l],i)=>`<button class="btn" data-k="${k}" aria-pressed="${!i}">${l}</button>`).join('')}</div><div class="sheet verbs" id="vt"></div></section>`:''}
@@ -74,7 +75,7 @@ function wordView(w,form,d){
   const forms=w.c=='a'||w.c=='mf'||w.c=='x'&&/, /.test(w.f),pick0=forms?o.querySelector('.big .t b').textContent:sayWord(w);choose(pick0);$('#put').onclick=putIn;
   o.querySelectorAll('.big .t').forEach((t,i)=>t.onclick=()=>{const b=t.querySelector('b').textContent;choose(forms?b:sayWord(w));say([{t:i==0&&!forms&&w.l?sayWord(w):b,l:'fr'}])});
   const pl=$('#pl .t');if(pl)pl.onclick=()=>{choose('les '+w.p);say([{t:'les '+w.p,l:'fr'}])};
-  o.querySelector('.keep').onclick=e=>{const has=mine.some(x=>x.id==w.i);mine=has?mine.filter(x=>x.id!=w.i):[{id:w.i},...mine];store.set('dico-words',mine);e.currentTarget.textContent=has?'Save this word':'Saved';e.currentTarget.setAttribute('aria-pressed',!has)};
+  o.querySelector('.keep').onclick=e=>{const has=mine.some(x=>x.id==w.i);mine=has?mine.filter(x=>x.id!=w.i):[{id:w.i},...mine];store.set('dico-words',mine);e.currentTarget.innerHTML=has?'Save this word':SAVED;saved_(has?'':w.i);e.currentTarget.setAttribute('aria-pressed',!has)};
   o.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>open(b.dataset.id));
   o.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{setDir('fr');setQ(b.dataset.s);go();up()});
   if(v){const show=k=>{$('#vt').innerHTML=v[k].map((f,i)=>{const x=i==2||i==5?f.replace(/^il(s?) /,(m,s)=>s?'ils, elles ':'il, elle, on '):f;const m=/^(j'|je |tu |il, elle, on |nous |vous |ils, elles )(.*)/.exec(x);return`<button lang="fr" data-f="${esc(f)}">${esc(m[1])}<b>${esc(m[2])}</b></button>`}).join('');
@@ -141,14 +142,14 @@ function up(y=0,soft){if(tab=='check'&&narrow()){const e=$('#look .stage');y=y||
 // a sentence in the search box is kept when the child goes to a topic or a word
 let held=null,from=null,spot={};
 function hold(){const v=tidy($('#q').value);if(/\s/.test(v)&&!C.lookup(v,dir).length)held={q:v,d:dir}}
-function trail(at){const b=$('#back'),t=at=='word'&&from&&TOP.find(x=>x[0]==from);b.querySelector('span').textContent=t?'Back to '+t[2]:'All topics';b.onclick=()=>t?topic(from,'',spot[from]):toTopics();
+function trail(at){const b=$('#back'),t=at=='word'&&from&&(from=='mine'?['mine','','My words']:TOP.find(x=>x[0]==from));b.querySelector('span').textContent=t?'Back to '+t[2]:'All topics';b.onclick=()=>t?(from=='mine'?mineAll(spot.mine):topic(from,'',spot[from])):toTopics();
   const h=$('#held'),v=tidy($('#q').value);h.hidden=!held||held.q==v;if(held)h.querySelector('span').textContent='Back to “'+(held.q.length>44?held.q.slice(0,42).trim()+'…':held.q)+'”';
   const s=$('#strip');s.hidden=!(at=='topic'||t);if(!s.hidden){if(!s.innerHTML){s.innerHTML=TOP.map(([k,,n,p])=>`<button data-s="${k}">${toy(p)}<span>${n}</span></button>`).join('');s.onclick=e=>{const x=e.target.closest('button');if(!x)return;if(x.dataset.s==from&&at=='topic')return react(x);topic(x.dataset.s,'',x.dataset.s==from?spot[from]:0);react(x)}}
     s.querySelectorAll('button').forEach(x=>{const on=x.dataset.s==from;on?x.setAttribute('aria-current','true'):x.removeAttribute('aria-current');if(on)s.scrollTo({left:x.offsetLeft-s.clientWidth/2+x.offsetWidth/2,behavior:'auto'})})}}
 function setDir(d){dir=d;document.querySelectorAll('.dir button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d==d));$('.keys[data-for=q]').hidden=d!='fr';$('#q').lang=d}
 function grow(t){t.style.height='auto';t.style.height=t.scrollHeight+'px'}
 function setQ(v){const q=$('#q');q.value=v;grow(q);$('#qx').hidden=!v}
-function open(id,t=null){hush();const w=C.get(id);if(!w)return;if(tab=='mine')tabTo('look');hold();if(t)spot[t]=scrollY;from=t;seq++;setQ(dir=='en'?w.e[0]:w.f);$('#sug').innerHTML='';wordView(w,'',dir);home(0);trail('word');mark('#w-'+id);up(0,!t)}
+function open(id,t=null){hush();const w=C.get(id);if(!w)return;hold();if(t)spot[t]=scrollY;from=t;seq++;setQ(dir=='en'?w.e[0]:w.f);$('#sug').innerHTML='';wordView(w,'',dir);home(0);trail('word');mark('#w-'+id);up(0,!t)}
 let timer;
 function go(typing){const v=tidy($('#q').value),n=++seq;$('#qx').hidden=!$('#q').value;clearTimeout(timer);
   from=null;if(!v){$('#sug').innerHTML='';$('#out').innerHTML='';home(1);trail();return}
@@ -215,17 +216,22 @@ function putIn(){if(!pick)return;if(tab!='check')tabTo('check');const t=$('#cf')
 
 // ---- my words
 let cover=false;
+const saved_=n=>{const ws=mine.map(x=>C.get(x.id)).filter(Boolean),o=$('#mw');
+  o.innerHTML=`<h2>My words</h2>${ws.length?`<div class="row">${ws.slice(0,12).map(w=>`<button data-id="${w.i}" class="${w.i==n?'new':''}" aria-label="${esc(w.f)}, ${esc(w.e[0])}">${tag(w)}</button>`).join('')}</div><button class="btn" id="all">See all and practise</button>`:'<p>Press “Save this word” and the word waits here for your sentence.</p>'}`;
+  o.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>open(b.dataset.id));const a=$('#all');if(a)a.onclick=()=>mineAll()};
+// the whole list, where a child covers the French and tests themself
+function mineAll(y=0){hush();seq++;hold();setQ('');$('#sug').innerHTML='';from='mine';home(0);$('#out').innerHTML='<h2>My words</h2><div id="mine"></div>';mineView();trail('topic');mark('#mine');up(y)}
 function mineView(){const o=$('#mine'),ws=mine.map(x=>C.get(x.id)).filter(Boolean);
   o.innerHTML=ws.length?`<p class="said">${ws.length} ${ws.length==1?'word':'words'} saved on this device</p><button class="btn" id="cv" aria-pressed="${cover}">${cover?'Show the French':'Cover the French'}</button><div class="sheet words ${cover?'cover':''}">${ws.map(w=>`<div class="row">${PIC[w.i]?`<button class="hi" data-w="${w.i}" aria-label="Hear the word">${toy(PIC[w.i])}</button>`:''}<div class="tiles mini fr" data-w="${w.i}">${wordTiles(w)}</div><button class="pill" data-id="${w.i}">${esc(w.e[0])}</button><button class="btn" data-rm="${w.i}">Remove</button></div>`).join('')}</div>`
   :'<div class="pal" style="max-width:560px;margin-bottom:26px">'+pal('backpack')+'<div><p class="said" style="margin-bottom:6px">No words here yet.</p><p>Look up a word and press “Save this word”. Then cover the French and test yourself before a quiz.</p></div></div><button class="btn go" id="gl">Look up a word</button>';
-  const g=$('#gl');if(g)g.onclick=()=>tabTo('look');const c=$('#cv');if(c)c.onclick=()=>{cover=!cover;mineView()};
+  const g=$('#gl');if(g)g.onclick=toTopics;const c=$('#cv');if(c)c.onclick=()=>{cover=!cover;mineView()};
   o.querySelectorAll('.hi').forEach(b=>b.onclick=()=>{react(b);say([{t:sayWord(C.get(b.dataset.w)),l:'fr'}])});
   o.querySelectorAll('.fr').forEach(f=>f.onclick=()=>{f.style.filter='none';say([{t:sayWord(C.get(f.dataset.w)),l:'fr'}])});
-  o.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>open(b.dataset.id));
-  o.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{mine=mine.filter(x=>x.id!=b.dataset.rm);store.set('dico-words',mine);mineView()})}
+  o.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>open(b.dataset.id,'mine'));
+  o.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{mine=mine.filter(x=>x.id!=b.dataset.rm);store.set('dico-words',mine);mineView();saved_()})}
 
-function tabTo(t){if(t!=tab)hush();tab=t;document.body.dataset.tab=t;for(const k of['look','check','mine'])$('#'+k).hidden=k=='look'?t=='mine':k!=t;document.querySelectorAll('nav button').forEach(b=>b.dataset.go==t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
-  if(t=='mine')mineView();document.querySelectorAll('textarea').forEach(grow);if(C&&$('#q').value=='')home(1);if(t=='check'&&!$('#cout').innerHTML&&/[.!?]\s*$/.test($('#cf').value))runCheck()}
+function tabTo(t){if(t!=tab)hush();tab=t;document.body.dataset.tab=t;$('#check').hidden=t!='check';document.querySelectorAll('nav button').forEach(b=>b.dataset.go==t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+  document.querySelectorAll('textarea').forEach(grow);if(C&&$('#q').value=='')home(1);if(t=='check'&&!$('#cout').innerHTML&&/[.!?]\s*$/.test($('#cf').value))runCheck()}
 // ---- the helpers: owl, star, chick and backpack only play
 const pal=n=>`<button class="hi pop" data-pal aria-label="Play with the ${n}">${toy(n)}</button>`;
 document.addEventListener('click',e=>{const b=e.target.closest('[data-pal]');if(b)react(b)});
@@ -255,7 +261,7 @@ const start=async s=>{const[words,verbs,lexicon,lessons,pics]=await Promise.all(
   const h=decodeURIComponent(location.hash.slice(1));const typed=$('#q').value;
   if(typed){home(0);go()}else if(s?.q){setDir(s.d);setQ(s.q);go()}else if(h.startsWith('w-')&&C.get(h.slice(2)))open(h.slice(2));else if(h.startsWith('t-')&&TOP.some(t=>t[0]==h.slice(2)))topic(h.slice(2));
   else home(1)
-  tabTo(s?.t||(['check','mine'].includes(h)?h:'look'));
+  saved_();tabTo((s?.t||h)=='look'||!s?.t&&/^[wt]-/.test(h)?'look':'check');if(h=='mine'&&!s?.q&&!typed)mineAll();
   self.claude?.hot?.snapshot(()=>({q:$('#q').value,d:dir,t:tab,c:[$('#ce').value,$('#cf').value]}))};
 const boot=s=>start(s).catch(()=>{$('#out').innerHTML='<p class="said">The dictionary did not load. Check the internet, then open the page again.</p>'});
 const hot=self.claude?.hot;hot?.ready?hot.ready(boot):boot();

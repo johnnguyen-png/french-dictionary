@@ -39,7 +39,7 @@ nav button{background:none;border:0;padding:10px 15px;border-radius:99px;min-hei
 nav button[aria-current=page]{background:var(--paper);color:var(--ink)}
 main{padding-block:clamp(24px,3vw,40px) 72px}
 [hidden]{display:none!important}
-#look,#check,#mine{scroll-margin-top:240px}
+#look,#check,#mw{scroll-margin-top:240px}
 /* look up: search on one side, one stage beside it; the answer takes the place of the topics */
 #look{display:grid;grid-template-columns:minmax(300px,368px) minmax(0,1fr);grid-template-areas:"ask stage" "list stage";grid-template-rows:auto 1fr;gap:34px clamp(30px,4.4vw,72px);align-items:start}
 .ask{grid-area:ask}.stage{grid-area:stage;container-type:inline-size}#list{grid-area:list}
@@ -111,6 +111,8 @@ h2{font-size:21px;line-height:1.25;margin:0 0 14px;font-weight:400}
 .hear{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @container (min-width:520px){[data-tab=check] .sheet.word{grid-template-columns:minmax(160px,220px) minmax(0,1fr)}[data-tab=check] .word .pic{height:auto;min-height:180px}[data-tab=check] .pic .toy{width:88%;height:auto;margin:auto}}
 @container (max-width:380px){.put .btn{padding-inline:16px}.word .put{margin-inline:-14px}}
+#mw h2{font-size:18px;margin-bottom:8px;color:var(--grey);font-weight:400}#mw p{color:var(--grey);max-width:34ch}#mw .row{gap:2px 8px;margin-bottom:12px}#mw .row button{border:0;background:none;padding:0;min-height:44px;display:flex;align-items:center;font-size:19px}#check #mw{margin-top:40px}
+#mw .new{animation:put .5s}@keyframes put{40%{transform:scale(1.14)}}[data-tab=check] .where{display:none}
 /* the sections, always in reach */
 .strip{position:sticky;top:0;z-index:4;background:var(--page);display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;padding:8px 0 6px;margin:-8px 0 16px}
 .strip::-webkit-scrollbar{display:none}
@@ -118,7 +120,7 @@ h2{font-size:21px;line-height:1.25;margin:0 0 14px;font-weight:400}
 .strip .toy{--w:46px}.strip [aria-current]{background:var(--paper);color:var(--ink)}
 .back{text-align:left}.back+.back{margin-top:0}
 @container (max-width:560px){.tops{grid-template-columns:repeat(3,minmax(0,1fr))}.tops .toy{--w:min(100%,104px)}.shelf{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}.shelf .toy{--w:100px}}
-@media(max-width:699px){[data-tab=check] main{grid-template-columns:minmax(0,1fr);gap:18px}[data-tab=check] #check,[data-tab=check] .two{display:contents}#fr-box{position:sticky;top:0;z-index:6;background:var(--page);padding:8px 0;margin:-8px 0}[data-tab=check] .strip{position:static}#check section{margin-top:0}}
+@media(max-width:699px){[data-tab=check] main{grid-template-columns:minmax(0,1fr);gap:18px}[data-tab=check] #check,[data-tab=check] .two{display:contents}#fr-box{position:sticky;top:0;z-index:6;background:var(--page);padding:8px 0;margin:-8px 0}[data-tab=check] .strip{position:static}#check section{margin-top:0}#check #mw{margin-top:-14px}}
 
 /* the blocks */
 .tiles{display:flex;flex-wrap:wrap;gap:14px 8px;align-items:flex-start}
@@ -228,17 +230,17 @@ footer a{color:inherit}
 </style>
 <script>try{const s=JSON.parse(localStorage.getItem("dico-set"));if(s)document.documentElement.dataset.set=s}catch{}</script>
 </head>
-<body data-tab="look">
+<body data-tab="check">
 <header><h1>French dictionary</h1>
-<nav aria-label="Pages"><button data-go="look">Look up</button><button data-go="check">Write and check</button><button data-go="mine">My words</button></nav><button class="paint" id="paint" aria-expanded="false" aria-controls="sets"><i aria-hidden="true"><b></b><b></b><b></b></i><span>Colours</span></button><div class="sets" id="sets" role="group" aria-label="Colours" hidden></div></header>
+<nav aria-label="Pages"><button data-go="check">Write and check</button><button data-go="look">Look up</button></nav><button class="paint" id="paint" aria-expanded="false" aria-controls="sets"><i aria-hidden="true"><b></b><b></b><b></b></i><span>Colours</span></button><div class="sets" id="sets" role="group" aria-label="Colours" hidden></div></header>
 <main>
-<div id="check" hidden>
+<div id="check">
  <div class="two">
   <div><label for="ce">What do you want to say?</label><div class="box"><textarea id="ce" rows="1" maxlength="200" placeholder="In English" autocomplete="off"></textarea></div></div>
   <div id="fr-box"><label for="cf">My sentence in French</label><div class="box"><textarea id="cf" rows="1" maxlength="200" placeholder="Write here" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" lang="fr"></textarea></div></div>
   <div><div class="row keys" data-for="cf"></div><div class="row pad"><button class="btn go" id="chk" hidden>Check my work</button><button class="btn" id="new" hidden>New sentence</button><button class="btn" id="undo" hidden>Bring back the last one</button><button class="btn" id="eg">Try an example</button></div></div>
  </div>
- <section id="cout" aria-live="polite"></section><p class="hear" id="told" role="status"></p>
+ <section id="cout" aria-live="polite"></section><section id="mw"></section><p class="hear" id="told" role="status"></p>
 </div>
 <div id="look">
  <div class="ask">
@@ -252,8 +254,7 @@ footer a{color:inherit}
  <div class="stage"><div class="strip" id="strip" role="group" aria-label="Topics" hidden></div><div id="out" aria-live="polite"></div><div id="home"></div></div>
  <div id="list"></div>
 </div>
-<div id="mine" hidden></div>
 </main>
 <footer><details><summary>About this dictionary</summary><p>The words use Canadian French, with the word used in France beside it where it differs. The translator is the free one inside the Firefox browser. It runs on this device and does not send what you type. It makes mistakes at times, and so does “Write and check”. When your teacher says something different, your teacher is right.</p><p>Made with: Bergamot and Firefox Translations models by Mozilla (<a href="https://www.mozilla.org/MPL/2.0/">MPL 2.0</a>), verb and gender lists from Lefff through RosaeNLG (<a href="https://www.apache.org/licenses/LICENSE-2.0">Apache 2.0</a>), word frequencies from wordfreq (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>), and the Andika typeface by SIL, drawn for people who learn to read.</p></details></footer>
-<script type="module" src="./app.js?v=7"></script>
+<script type="module" src="./app.js?v=8"></script>
 </body></html>
