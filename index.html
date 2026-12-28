@@ -113,6 +113,8 @@ h2{font-size:21px;line-height:1.25;margin:0 0 14px;font-weight:400}
 @container (max-width:380px){.put .btn{padding-inline:16px}.word .put{margin-inline:-14px}}
 #mw h2{font-size:18px;margin-bottom:8px;color:var(--grey);font-weight:400}#mw p{color:var(--grey);max-width:34ch}#mw .row{gap:2px 8px;margin-bottom:12px}#mw .row button{border:0;background:none;padding:0;min-height:44px;display:flex;align-items:center;font-size:19px}#check #mw{margin-top:40px}
 #mw .new{animation:put .5s}@keyframes put{40%{transform:scale(1.14)}}[data-tab=check] .where{display:none}
+#cout{scroll-margin:14px 0}#cout>*{transition:opacity .2s}#cout.busy>*{opacity:.45}#cout.fresh{animation:fresh .45s}@keyframes fresh{from{opacity:0;transform:translateY(10px)}}#chk{min-width:166px;justify-content:center}
+@media(min-width:700px){[data-tab=check] #check{display:grid;grid-template-columns:minmax(0,1fr);align-content:start}[data-tab=check] .two{display:contents}#check #fr-box{position:sticky;top:-3px;z-index:3;background:var(--page);margin:16px -5px 8px;padding:6px 5px 10px}#cout{scroll-margin-top:140px}}
 /* the sections, always in reach */
 .strip{position:sticky;top:0;z-index:4;background:var(--page);display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;padding:8px 0 6px;margin:-8px 0 16px}
 .strip::-webkit-scrollbar{display:none}
@@ -120,7 +122,7 @@ h2{font-size:21px;line-height:1.25;margin:0 0 14px;font-weight:400}
 .strip .toy{--w:46px}.strip [aria-current]{background:var(--paper);color:var(--ink)}
 .back{text-align:left}.back+.back{margin-top:0}
 @container (max-width:560px){.tops{grid-template-columns:repeat(3,minmax(0,1fr))}.tops .toy{--w:min(100%,104px)}.shelf{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}.shelf .toy{--w:100px}}
-@media(max-width:699px){[data-tab=check] main{grid-template-columns:minmax(0,1fr);gap:18px}[data-tab=check] #check,[data-tab=check] .two{display:contents}#fr-box{position:sticky;top:0;z-index:6;background:var(--page);padding:8px 0;margin:-8px 0}[data-tab=check] .strip{position:static}#check section{margin-top:0}#check #mw{margin-top:-14px}}
+@media(max-width:699px){[data-tab=check] main{grid-template-columns:minmax(0,1fr);gap:18px}[data-tab=check] #check,[data-tab=check] .two{display:contents}#fr-box{position:sticky;top:0;z-index:6;background:var(--page);padding:8px 0;margin:-8px 0}[data-tab=check] .strip{position:static}#check section{margin-top:0}#check #mw{margin-top:-14px}#cout{scroll-margin-top:130px}}
 
 /* the blocks */
 .tiles{display:flex;flex-wrap:wrap;gap:14px 8px;align-items:flex-start}
@@ -256,5 +258,5 @@ footer a{color:inherit}
 </div>
 </main>
 <footer><details><summary>About this dictionary</summary><p>The words use Canadian French, with the word used in France beside it where it differs. The translator is the free one inside the Firefox browser. It runs on this device and does not send what you type. It makes mistakes at times, and so does “Write and check”. When your teacher says something different, your teacher is right.</p><p>Made with: Bergamot and Firefox Translations models by Mozilla (<a href="https://www.mozilla.org/MPL/2.0/">MPL 2.0</a>), verb and gender lists from Lefff through RosaeNLG (<a href="https://www.apache.org/licenses/LICENSE-2.0">Apache 2.0</a>), word frequencies from wordfreq (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>), and the Andika typeface by SIL, drawn for people who learn to read.</p></details></footer>
-<script type="module" src="./app.js?v=8"></script>
+<script type="module" src="./app.js?v=9"></script>
 </body></html>

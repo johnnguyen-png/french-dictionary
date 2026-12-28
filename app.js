@@ -14,10 +14,15 @@ let C,PIC={},dir='en',tab='check',seq=0;let mine=store.get('dico-words',[]);
 let wk,direct,mid=0;const asks=new Map(),prog={};
 function engine(){if(wk||direct)return;
   try{wk=new Worker(new URL('./worker.js',import.meta.url),{type:'module'});
-    wk.onmessage=({data:m})=>{if(m.p!=null){prog[m.d]=m.p;paintWait();return}const a=asks.get(m.id);asks.delete(m.id);if(m.e)a?.no(Error(m.e));else a?.ok(m.r)};
+    wk.onmessage=({data:m})=>{watch();if(m.p!=null){prog[m.d]=m.p;paintWait();return}const a=asks.get(m.id);asks.delete(m.id);if(m.e)a?.no(Error(m.e));else a?.ok(m.r);watch()};
     wk.onerror=()=>{wk.terminate();wk=null;direct=import('./engine.js');for(const[id,a]of asks){asks.delete(id);ask(a.d,a.t,a.w).then(a.ok,a.no)}}}
   catch{direct=import('./engine.js')}}
-function ask(d,t,w){engine();if(wk)return new Promise((ok,no)=>{const id=++mid;asks.set(id,{ok,no,d,t,w});wk.postMessage({id,d,t,w})});
+// an iPad can stop the worker without a word. After a silence it starts again once, then the page says so
+let dog,again=0;const SILENCE=25000;
+function watch(){clearTimeout(dog);if(!asks.size){again=0;return}dog=setTimeout(()=>{if(!wk)return;wk.terminate();wk=null;
+  if(again++){again=0;for(const[id,a]of asks){asks.delete(id);a.no(Error('silent'))}return}
+  engine();if(wk){for(const[id,a]of asks)wk.postMessage({id,d:a.d,t:a.t,w:a.w});watch()}else for(const[id,a]of asks){asks.delete(id);ask(a.d,a.t,a.w).then(a.ok,a.no)}},SILENCE)}
+function ask(d,t,w){engine();if(wk)return new Promise((ok,no)=>{const id=++mid;asks.set(id,{ok,no,d,t,w});wk.postMessage({id,d,t,w});watch()});
   return direct.then(E=>E.mt(d,t,w,p=>{prog[d]=p;paintWait()}))}
 const mt=(d,t,w)=>ask(d,t,w);
 function paintWait(){const b=$('.wait i');if(!b)return;const need=b.closest('.wait').dataset.need.split(' ');b.style.width=need.reduce((s,d)=>s+(prog[d]||0),0)/need.length*100+'%'}
@@ -176,11 +181,16 @@ const TOP=[['school','At school','School','pencil'],['people','Family and people
 
 // ---- check my work
 let cseq=0,ctimer,tries=0,last='';
-async function runCheck(){const en=tidy($('#ce').value),fr=tidy($('#cf').value),n=++cseq,o=$('#cout');keep();
-  if(!fr){o.innerHTML='';return}
+// asked: the child pressed the button. Then the keyboard goes away and the result comes into view, also when it is the same
+const busy=on=>{$('#cout').classList.toggle('busy',on);const b=$('#chk');b.textContent=on?'Checking…':'Check my work'};
+function showCheck(){const o=$('#cout'),how=calm?'auto':'smooth';if(narrow())return o.scrollIntoView({block:'start',behavior:how});
+  const a=o.getBoundingClientRect(),room=Math.min(innerHeight,visualViewport?.height||innerHeight);o.scrollIntoView({block:a.height<room-150?'nearest':'start',behavior:how})}
+async function runCheck(asked){asked=asked===true;clearTimeout(ctimer);if(asked)document.activeElement?.blur();const t0=Date.now(),en=tidy($('#ce').value),fr=tidy($('#cf').value),n=++cseq,o=$('#cout');keep();
+  if(!fr){o.innerHTML='';busy(false);return}
+  busy(true);
   if(!o.innerHTML||!(prog.en==1&&prog.fr==1)){o.innerHTML=wait(['en','fr']);paintWait()}
-  try{const r=await C.check(en,fr,mt);if(n==cseq){if(en!=last){tries=0;last=en}else if(r.H.length)tries++;checkView(r,en)}}
-  catch(e){if(n==cseq){o.innerHTML='<p class="said">The checker did not load. Check the internet, then try again.</p><button class="btn go">Try again</button>';o.querySelector('button').onclick=runCheck}}}
+  try{const r=await C.check(en,fr,mt);if(asked)await new Promise(f=>setTimeout(f,Math.max(0,450-(Date.now()-t0))));if(n==cseq){busy(false);if(en!=last){tries=0;last=en}else if(r.H.length)tries++;checkView(r,en);o.classList.remove('fresh');void o.offsetWidth;o.classList.add('fresh');if(asked)showCheck()}}
+  catch(e){if(n==cseq){busy(false);o.innerHTML='<p class="said">The checker did not load. Check the internet, then try again.</p><button class="btn go">Try again</button>';o.querySelector('button').onclick=()=>runCheck(true)}}}
 function checkView(r,en){const o=$('#cout'),fixes=r.H.flatMap(h=>h.on),n=r.H.length;
   // a wrong little word keeps its own colour, so the clash can be seen
   r.H.forEach(h=>h.type=='gender'&&h.on.forEach(i=>r.K[i]=FORM(r.F[i].k)));
@@ -201,7 +211,7 @@ function checkView(r,en){const o=$('#cout'),fixes=r.H.flatMap(h=>h.on),n=r.H.len
 // ---- the child's sentence. It stays in place while the other side finds words.
 const SAMPLE=["It's my stuffed bunny.","C'est ma étouffant lapin."];let stash=null,pick='';
 const keep=()=>{store.set('dico-check',[$('#ce').value,$('#cf').value]);const e=$('#ce').value.trim(),f=$('#cf').value.trim();$('#eg').hidden=!!(e||f);$('#new').hidden=!(e||f);$('#chk').hidden=!f;$('#undo').hidden=!stash};
-function fresh(e,f){const was=[$('#ce').value,$('#cf').value];if(was[1].trim()&&(was[0]!=e||was[1]!=f))stash=was;$('#ce').value=e;$('#cf').value=f;$('#cout').innerHTML='';cseq++;clearTimeout(ctimer);caret=null;document.querySelectorAll('#check textarea').forEach(grow);keep()}
+function fresh(e,f){const was=[$('#ce').value,$('#cf').value];if(was[1].trim()&&(was[0]!=e||was[1]!=f))stash=was;$('#ce').value=e;$('#cf').value=f;$('#cout').innerHTML='';cseq++;clearTimeout(ctimer);busy(false);caret=null;document.querySelectorAll('#check textarea').forEach(grow);keep()}
 let caret=null;
 function choose(t){pick=t.trim();const b=$('#put');if(b)b.innerHTML=`Put <b lang="fr">${esc(pick)}</b> in my sentence`}
 // do not write a little word twice: after "mon", only "chien"; after "Mon chien", only "mange"
@@ -255,13 +265,18 @@ const start=async s=>{const[words,verbs,lexicon,lessons,pics]=await Promise.all(
   $('#list').innerHTML=`<h2>Sentences that surprise people</h2><ul class="more">${LES.map(l=>`<li><button data-l="${l.id}">${esc(l.E.join(' '))}</button></li>`).join('')}</ul>`;
   document.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{setDir('en');setQ(LES.find(l=>l.id==b.dataset.l).E.join(' '));go();scrollTo(0,0)});C=make({words,verbs,lexicon,lessons});
   $('#q').oninput=()=>{grow($('#q'));mark('#look');go(1)};$('#q').onkeydown=e=>{if(e.key=='Enter'&&!e.shiftKey){e.preventDefault();go()}};
-  for(const i of['#ce','#cf']){$(i).oninput=()=>{grow($(i));keep();clearTimeout(ctimer);const f=$('#cf').value.trim();if(!f){$('#cout').innerHTML='';cseq++}else if(/[.!?]$/.test(f)||$('#cout').innerHTML)ctimer=setTimeout(runCheck,/[.!?]$/.test(f)?900:1600)};$(i).onkeydown=e=>{if(e.key=='Enter'){e.preventDefault();clearTimeout(ctimer);runCheck()}}}
+  for(const i of['#ce','#cf']){$(i).oninput=()=>{grow($(i));keep();clearTimeout(ctimer);const f=$('#cf').value.trim();if(!f){$('#cout').innerHTML='';cseq++;busy(false)}else if(/[.!?]$/.test(f)||$('#cout').innerHTML)ctimer=setTimeout(runCheck,/[.!?]$/.test(f)?900:1600)};$(i).onkeydown=e=>{if(e.key=='Enter'){e.preventDefault();runCheck(true)}}}
   const c=s?.c||store.get('dico-check',['','']);if(c[0]!=SAMPLE[0]||c[1]!=SAMPLE[1]){$('#ce').value=c[0];$('#cf').value=c[1]}keep();
-  $('#cf').onblur=()=>{caret=[$('#cf').selectionStart,$('#cf').selectionEnd]};$('#chk').onclick=()=>{clearTimeout(ctimer);runCheck()};$('#eg').onclick=()=>{fresh(...SAMPLE);runCheck()};$('#new').onclick=()=>{fresh('','');$('#ce').focus()};$('#undo').onclick=()=>{const u=stash;stash=null;fresh(...u);keep()};
+  $('#cf').onblur=()=>{caret=[$('#cf').selectionStart,$('#cf').selectionEnd]};$('#chk').onclick=()=>runCheck(true);$('#eg').onclick=()=>{fresh(...SAMPLE);runCheck(true)};$('#new').onclick=()=>{fresh('','');$('#ce').focus()};$('#undo').onclick=()=>{const u=stash;stash=null;fresh(...u);keep()};
   const h=decodeURIComponent(location.hash.slice(1));const typed=$('#q').value;
   if(typed){home(0);go()}else if(s?.q){setDir(s.d);setQ(s.q);go()}else if(h.startsWith('w-')&&C.get(h.slice(2)))open(h.slice(2));else if(h.startsWith('t-')&&TOP.some(t=>t[0]==h.slice(2)))topic(h.slice(2));
   else home(1)
   saved_();tabTo((s?.t||h)=='look'||!s?.t&&/^[wt]-/.test(h)?'look':'check');if(h=='mine'&&!s?.q&&!typed)mineAll();
   self.claude?.hot?.snapshot(()=>({q:$('#q').value,d:dir,t:tab,c:[$('#ce').value,$('#cf').value]}))};
+// an iPad keeps the page open for days: when a child comes back to it, a newer version loads by itself. The sentence is kept
+const V=new URL(import.meta.url).searchParams.get('v');let looked=0;
+async function newer(){if(!V||document.hidden||Date.now()-looked<60000)return;looked=Date.now();try{const t=await(await fetch('./',{cache:'reload'})).text(),v=/app\.js\?v=(\d+)/.exec(t)?.[1];
+  if(!v||+v<=+V||sessionStorage.getItem('dico-v')==v)return;sessionStorage.setItem('dico-v',v);await Promise.all(['core.js','voice.js','toys.js','play.js','engine.js','worker.js','words.json','verbs.json','lexicon.json','lessons.json','pics.json'].map(f=>fetch('./'+f,{cache:'reload'})));location.reload()}catch{}}
+document.addEventListener('visibilitychange',newer);addEventListener('pageshow',newer);
 const boot=s=>start(s).catch(()=>{$('#out').innerHTML='<p class="said">The dictionary did not load. Check the internet, then open the page again.</p>'});
 const hot=self.claude?.hot;hot?.ready?hot.ready(boot):boot();
