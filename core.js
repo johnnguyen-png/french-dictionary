@@ -32,7 +32,7 @@ function dist(a,b,max){ // edit distance, two swapped letters count once
   if(Math.abs(a.length-b.length)>max)return 9;let pp=[],p=[...Array(b.length+1).keys()];
   for(let i=1;i<=a.length;i++){const c=[i];let m=i;for(let j=1;j<=b.length;j++){c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]!=b[j-1]));if(i>1&&j>1&&a[i-1]==b[j-2]&&a[i-2]==b[j-1])c[j]=Math.min(c[j],pp[j-2]+1);m=Math.min(m,c[j])}if(m>max)return 9;pp=p;p=c}
   return p[b.length]}
-const VOW=/^[aeiouyhàâäéèêëîïôöùûüœæ]/i,ASP=new Set(['hamster','hérisson','hibou','homard','hamburger','haricot','hockey','héros','haut','haute','huit','hiboux','haricots','hamsters','onze','oui','yogourt','yaourt','yeux']);
+const VOW=/^[aeiouyhàâäéèêëîïôöùûüœæ]/i,ASP=new Set(['huard','huards','hamster','hérisson','hibou','homard','hamburger','haricot','hockey','héros','haut','haute','huit','hiboux','haricots','hamsters','onze','oui','yogourt','yaourt','yeux']);
 const vowel=w=>VOW.test(w)&&!ASP.has(w);
 // little words: gender and number they go with
 const DET={le:'ms',la:'fs',un:'ms',une:'fs',mon:'ms',ma:'fs',ton:'ms',ta:'fs',son:'ms',sa:'fs',ce:'ms',cet:'ms',cette:'fs',du:'ms',au:'ms',"l'":'?s',les:'?p',des:'?p',mes:'?p',tes:'?p',ses:'?p',ces:'?p',nos:'?p',vos:'?p',leurs:'?p',aux:'?p',notre:'?s',votre:'?s',leur:'?s',chaque:'?s',quel:'ms',quelle:'fs',quels:'mp',quelles:'fp',deux:'?p',trois:'?p',quatre:'?p',plusieurs:'?p',quelques:'?p'};
@@ -40,6 +40,7 @@ const EN4={le:'the',la:'the',un:'a',une:'a',mon:'my',ma:'my',ton:'your',ta:'your
 const SUBJ={je:0,"j'":0,tu:1,il:2,elle:2,on:2,nous:3,vous:4,ils:5,elles:5};
 const BAGS=new Set('beau joli nouveau vieux jeune bon mauvais meilleur gentil grand gros petit long premier deuxième troisième dernier autre même prochain'.split(' '));
 const BAD=/\b(sexy|baiser|bander|salope|putes?|putain|cul|merde|foutre|chattes?|bites?|nichons?)\b/i;
+const BADEN=/\b(jerk(ing|s|ed)? off|fuck\w*|shit\w*|bitch\w*|piss\w*|porn\w*|whore\w*|blow ?jobs?|cocks?|dicks?|cunts?|horny)\b/i;
 const g1={m:'masculine',f:'feminine'};
 const q=s=>'“'+s+'”';
 
@@ -83,6 +84,7 @@ export function make({words,verbs,lexicon,lessons}){
     const I=d=='en'?EN:FR;let r=I.get(k)||[];
     const k2=k.replace(ART[d],'');if(k2!=k)r=r.length?r:I.get(k2)||[];
     if(d=='en'&&!r.length&&!k2.includes(' '))for(const l of lemmas(k2)){const x=EN.get(l);if(x){r=x;break}}
+    if(d=='en'&&!r.length&&k2.includes(' '))for(const l of lemmas(k2.split(' ').pop())){const x=EN.get(k2.replace(/[^ ]+$/,l));if(x){r=x;break}}
     if(d=='fr'&&r.length>1){const t=low(text).replace(ART.fr,'');const ex=r.filter(x=>[x.w.f,x.w.p,x.w.g,x.w.q].some(f=>f&&f.toLowerCase()==t));r=[...ex,...r.filter(x=>!ex.includes(x))]}
     const seen=new Set();return r.filter(x=>!seen.has(x.w.i)&&seen.add(x.w.i))}
   function numEntry(n){return{i:'num-'+n,e:[n>999?n.toLocaleString('en-CA'):numEn(n)],h:String(n),f:numFr(n),c:'n',t:'time'}}
@@ -145,6 +147,7 @@ export function make({words,verbs,lexicon,lessons}){
       const post=[];let m=j+1;while(ts[m]&&(ADJ.has(ts[m].k)||(['et','très','trop','bien'].includes(ts[m].k)&&ADJ.has(ts[m+1]?.k)))){if(ADJ.has(ts[m].k))post.push(m);m++}
       const far=[];if(['est','sont','était','étaient','sera'].includes(ts[m]?.k)&&!post.length||['est','sont','était','étaient'].includes(ts[m]?.k)){let z=m+1;while(['très','trop','bien','un','peu','aussi','toujours'].includes(ts[z]?.k))z++;
         if(ADJ.has(ts[z]?.k)&&!(ts[z-1].k=='un')){far.push(z);if(ts[z+1]?.k=='et'){let y=z+2;while(['très','trop'].includes(ts[y]?.k))y++;if(ADJ.has(ts[y]?.k))far.push(y)}}}
+      const H=o[o.length-1];if(far.length&&H&&(/^(de|d')$/.test(ts[i-1]?.k)&&H.noun==i-2||/^(du|des)$/.test(ts[i].k)&&H.noun==i-1)&&!H.far.length)H.far.push(...far.splice(0));if(far.length&&H&&/^(et|ou)$/.test(ts[i-1]?.k)&&H.noun==i-2&&/^(sont|étaient)$/.test(ts[m]?.k))far.length=0; // “la mère de mon ami est ...”: the mother decides
       let g=n.g=='?'?(d[0]=='?'?'?':d[0]):n.g,num=d[1]=='p'?'p':n.n=='p'?'p':'s';
       if(n.g=='?'&&/^(mon|ton|son)$/.test(ts[i].k)&&vowel(ts[i+1].k))g='?';
       o.push({det:i,noun:j,pre,post,far,g,ng:n.g,n:num,nn:n.n,w:n.w})}
@@ -176,8 +179,41 @@ export function make({words,verbs,lexicon,lessons}){
   for(const w of W){if(w.x)book(w.x[1],w.x[0]);if(w.c=='p'&&!/\.\.\./.test(w.f)&&/ /.test(w.f))for(const e of w.e)if(/ /.test(e))book(e[0].toUpperCase()+e.slice(1),w.f[0].toUpperCase()+w.f.slice(1))}
   for(const l of lessons)book(text(l.E.map(w=>({w}))),l.F.reduce((s,w)=>s+w+(w.endsWith("'")?'':' '),'').trim(),l);
   const TOY='(bunny|rabbit|bear|dog|puppy|cat|kitten|animal|animals|toy|toys|elephant|lion|tiger|monkey|unicorn|dinosaur|penguin|fox|horse|dragon|bunnies|bears|dogs|cats|turtle|owl|pig|duck|frog|whale|shark)';
+  // the words kids really say, put in words the translator knows. What it gives back is tidied in KIDF.
+  const KID=[[/\bgonna\b/gi,'going to'],[/\bwanna\b/gi,'want to'],[/\bgotta\b/gi,'have to'],[/\b(?:have|'ve) have to\b/gi,'have to'],[/\bgimme\b/gi,'give me'],[/\blemme\b/gi,'let me'],[/\bI dunno\b/gi,"I don't know"],[/\bdunno\b/gi,"don't know"],[/\b(?:kinda|sorta)\b/gi,'a bit'],[/\bcuz\b/gi,'because'],[/\bya\b/gi,'you'],[/\blotsa\b/gi,'lots of'],[/\bain't\b/gi,'is not'],
+    [/\b(?:grampa|gramps|granddad|grandad)\b/gi,'grandpa'],[/\b(?:gramma|granny|nana|nan|gran)\b/gi,'grandma'],[/\b(?:mommy|mummy|momma|mama)\b/gi,'mom'],[/\bdada\b/gi,'dad'],[/\b(?:auntie|aunty)\b/gi,'aunt'],[/\bmy bro\b/gi,'my brother'],[/\bmy sis\b/gi,'my sister'],[/\b(?:bestie|bff)\b/gi,'best friend'],[/\b(?:besties|bffs)\b/gi,'best friends'],[/\b(?:buddy|pal)\b/gi,'friend'],[/\b(?:buddies|pals)\b/gi,'friends'],[/\bsibling\b/gi,'brother or sister'],[/\bcop\b/gi,'police officer'],[/\bcops\b/gi,'police officers'],
+    [/\b(?:doggy|doggie)\b/gi,'dog'],[/\bdoggies\b/gi,'dogs'],[/\bkitty\b/gi,'cat'],[/\bkitties\b/gi,'cats'],[/\bbirdie\b/gi,'little bird'],[/\bbirdies\b/gi,'little birds'],[/\bdino\b/gi,'dinosaur'],[/\bdinos\b/gi,'dinosaurs'],[/\bcritter\b/gi,'little animal'],[/\bpiggy\b(?! bank)/gi,'pig'],[/\bhorsey\b/gi,'horse'],[/\bfroggy\b/gi,'frog'],[/\bducky\b/gi,'duck'],
+    [/\b(?:yucky|icky|gross)\b/gi,'disgusting'],[/\b(?:yummy|yum)\b/gi,'delicious'],[/\b(?:humongous|ginormous)\b/gi,'gigantic'],[/\b(?:teeny|teensy|itty-bitty|teeny-tiny)\b/gi,'tiny'],[/\b(?:silly|goofy)(?= \w)/gi,'funny'],[/\b(?:silly|goofy)\b/gi,'funny'],[/\bmad(?! scien| about| hatter)\b/gi,'angry'],[/\bcomfy\b/gi,'comfortable'],[/\bcranky\b/gi,'grumpy'],[/\bhangry\b/gi,'hungry and angry'],[/\bpooped(?= out| after| from)/gi,'tired'],[/\bfreezing\b(?= *[.!]|$)/gi,'very cold'],[/\bsuper-duper\b/gi,'super'],[/\bneato\b/gi,'great'],[/\bepic\b/gi,'awesome'],
+    [/\b(?:pjs|pj's|jammies)\b/gi,'pyjamas'],[/\bmitts\b/gi,'mittens'],[/\b(my|your|his|her|our|their|new|red|blue|dirty|old) runners\b/gi,'$1 sneakers'],[/\bblankie\b/gi,'blanket'],[/\b(?:knapsack|bookbag)\b/gi,'backpack'],[/\bcubby\b/gi,'locker'],[/\bpencil crayon\b/gi,'coloured pencil'],[/\bpencil crayons\b/gi,'coloured pencils'],[/\bundies\b/gi,'underwear'],[/\bsweatshirt\b/gi,'hoodie'],
+    [/\b(my|your|his|her|the|a|our|new) cell\b(?! phone| in)/gi,'$1 cell phone'],[/\b(?:mac and cheese|mac & cheese|macaroni and cheese|kraft dinner)\b/gi,'macaroni'],[/\b(want|drink|drank|like|love|some|have|had|of|my|the|buy|bought) pop(?= *[.,!?]|$| and| with| at| for)/gi,'$1 soft drink'],[/\b(?:popsicle|freezie|ice pop)\b/gi,'lollipop'],[/\b(?:popsicles|freezies|ice pops)\b/gi,'lollipops'],[/\bveggies\b/gi,'vegetables'],[/\bveggie\b/gi,'vegetable'],[/\bbrekkie\b/gi,'breakfast'],[/\b(had|got|ordered|get|order|want|ate|eat|have) take-?out\b/gi,'$1 takeaway food'],[/\bdonut holes?\b|\btimbits?\b/gi,'little donuts'],
+    [/\b(?:slumber party|sleepover)\b/gi,'pyjama party'],[/\bjungle gym\b/gi,'monkey bars'],[/\btrick[- ]or[- ]treat(?:ing)?\b/gi,'to the Halloween party'],[/\bmy tummy hurts\b/gi,'I have a stomach ache'],[/\btummy\b/gi,'stomach'],[/\b(?:boo-boo|owie|ouchie|booboo)\b/gi,'little cut'],[/\b(?:boo-boos|owies|ouchies)\b/gi,'little cuts'],[/\bbugging\b/gi,'annoying'],[/\b(\w+'s|\w+s') plushie(s?)\b/gi,'$1 stuffed animal$2'],[/\bgummies\b/gi,'candies'],[/\bband-?aid(s?)\b/gi,'bandage$1'],[/\bknock it off\b/gi,'stop it'],[/\bthe loo\b/gi,'the bathroom'],[/\btoonies?\b/gi,'two-dollar coin'],[/\bloonies\b/gi,'one-dollar coins'],[/\bbucks\b/gi,'dollars'],[/\bquit it\b/gi,'stop it']];
+  // the French kids really say -> school French, so the translator understands it
+  const KIDFR=[[/\btoutou(s?)\b/gi,'peluche$1'],[/\bminou(s?)\b/gi,'chat$1'],[/\bpitou(s?)\b/gi,'chien$1'],[/\bchum(s?)\b/gi,'ami$1'],[/\bcopain(s?)\b/gi,'ami$1'],[/\bcopine(s?)\b/gi,'amie$1'],[/\bma ami(?=e)/gi,'mon ami'],[/\bà la tague\b/gi,'au tag'],[/\bla tague\b/gi,'le tag'],[/\bma blonde\b/gi,'ma petite amie'],[/\bbobo(s?)\b/gi,'petite coupure$1'],[/\bbibitte(s?)\b/gi,'insecte$1'],[/\b(?:ma )?matante\b/gi,'ma tante'],[/\b(?:mon )?mononcle\b/gi,'mon oncle'],[/\bbedon\b/gi,'ventre'],[/\bpiasse(s?)\b/gi,'dollar$1'],[/\bcenne(s?)\b/gi,'cent$1'],[/\b(est|sont|suis|es|était) (?:trop |bien |vraiment )?plate(s?)\b/gi,'$1 ennuyeux'],[/\btanné(?:e)?(s?)(?= de| d')/gi,'fatigué'],[/\btanné(?:e)?(s?)\b/gi,'fatigué de ça'],
+    [/\b(mon|ton|son|le|un|du|notre|leur) char\b/gi,'$1 auto'],[/\bblé d'Inde\b/gi,'maïs'],[/\b(bois|boit|boire|bu|une|de la|veux) liqueur\b/gi,'$1 boisson gazeuse'],[/\bliqueurs?\b/gi,'boisson gazeuse'],[/\b(je|tu) fais dodo\b/gi,'$1 dors'],[/\b(il|elle|bébé|chat|chien|on) fait dodo\b/gi,'$1 dort'],[/\bfaire dodo\b/gi,'dormir'],[/\bfont dodo\b/gi,'dorment'],[/\bjoue(s?|r|nt|z)? à la récré\b/gi,'joue$1 dehors à la récréation'],[/\brécré\b/gi,'récréation'],[/\bniaiseu(?:x|se|ses)\b/gi,'idiot'],[/\bbranle\b/gi,'bouge'],[/\bfrette\b/gi,'froid'],[/\b(mon|ton|une|son|mes|l')( ?)efface(s?)\b/gi,'$1$2gomme à effacer'],[/\bma mémé\b/gi,'ma grand-mère'],[/\bmon pépé\b/gi,'mon grand-père'],[/\bgougounes\b/gi,'sandales'],[/\bsuçon(s?)\b/gi,'sucette$1'],[/\bgâterie(s?)\b/gi,'friandise$1'],[/\bchialer\b/gi,'se plaindre'],[/\bcoton ouaté\b/gi,'sweat à capuche'],[/\bépeurant(e?)(s?)\b/gi,'effrayant$1$2'],[/\bdégueu\b/gi,'dégoûtant'],[/\bbeigne(s?)\b/gi,'beignet$1']];
+  for(const r of KIDFR){let q=r[0].source;if(q.startsWith('\\b'))q='(?<!\\p{L})'+q.slice(2);if(q.endsWith('\\b'))q=q.slice(0,-2)+'(?!\\p{L})';r[0]=new RegExp(q,'giu')} // a plain word edge does not know é
+  const preFr=s=>{for(const[a,b]of KIDFR)s=s.replace(a,(m,...x)=>{const t=b.replace(/\$(\d)/g,(_,n)=>x[n-1]||'');return/^[A-ZÉ]/.test(m)?t[0].toUpperCase()+t.slice(1):t});return s};
+  // where each word of the changed sentence was in the child's own sentence
+  function align(a,b){const A=a.split(' ').map(norm),B=b.split(' ').map(norm),T=A.map(()=>B.map(()=>0)).concat([B.map(()=>0)]);T.forEach(r=>r.push(0));
+    for(let i=A.length-1;i>=0;i--)for(let j=B.length-1;j>=0;j--)T[i][j]=A[i]==B[j]?T[i+1][j+1]+1:Math.max(T[i+1][j],T[i][j+1]);
+    const M=[];let i=0,j=0;while(j<B.length){if(i<A.length&&A[i]==B[j]&&T[i][j]==T[i+1][j+1]+1){M[j++]=i++;continue}
+      let i2=i,j2=j;while(i2<A.length&&j2<B.length&&!(A[i2]==B[j2]&&T[i2][j2]==T[i2+1][j2+1]+1)){if(T[i2+1][j2]>=T[i2][j2+1])i2++;else j2++}
+      if(i2>=A.length||j2>=B.length){i2=A.length;j2=B.length}
+      const n=i2-i,m=j2-j;for(let z=0;z<m;z++)M[j+z]=n?i+Math.min(n-1,Math.floor(z*n/m)):Math.max(0,i-1);if(!m){i=i2;continue}i=i2;j=j2}
+    return M}
+  // describing words and little words must go with their noun: "ma maman est gentil" -> "gentille"
+  function agree(f){const ts=frToks(f);let hit=0;const put=(i,x)=>{const t=ts[i],c=/^[«"(]?/.exec(t.w)[0],m=t.w.slice(c.length);if(x.toLowerCase()==t.k)return;hit=1;t.w=c+(/^[A-ZÀÉ]/.test(m)?x[0].toUpperCase()+x.slice(1):x)+m.slice(t.k.length);t.k=x};
+    const GS=groups(ts),sure=G=>{const N=NOUN.get(ts[G.noun].k);if(!N||!'mf'.includes(G.ng))return 0;const s=N[0].w.f.toLowerCase();return ts[G.noun].k==N[0].w.g?.toLowerCase()||ts[G.noun].k==N[0].w.q?.toLowerCase()||!LEX.has(s)||LEX.get(s)==G.ng};
+    GS.forEach(G=>{if(!sure(G))return;const g=G.ng,prev=ts[G.det-1]?.k,verb=ts[G.far[0]-1]?.k;
+      const far=!prev||/^(que|qu'|mais|car|quand|si)$/.test(prev)||prev=='et'&&!ts.slice(0,G.det).every(t=>!isVerb(t.k).some(v=>v.p>=0))?G.far:[];
+      for(const i of[...G.pre,...G.post,...far]){const a=ADJ.get(ts[i].k);if(!a||a.ws.length>1||a.g.includes(g)||a.w.b==ts[i].k)continue;const x=a.w[g=='f'?(a.n.includes('p')&&!a.n.includes('s')?'q':'g'):(a.n.includes('p')&&!a.n.includes('s')?'p':'f')];if(x)put(i,x)}
+      if(DET[ts[G.det].k][1]=='s'&&G.nn=='p'&&NOUN.get(ts[G.noun].k)[0].w.p==ts[G.noun].k&&!/[sxz]$/.test(NOUN.get(ts[G.noun].k)[0].w.f))put(G.noun,NOUN.get(ts[G.noun].k)[0].w.f);
+      const d=ts[G.det].k,D={f:{le:'la',un:'une',mon:'ma',ton:'ta',son:'sa',ce:'cette',cet:'cette',quel:'quelle'},m:{la:'le',une:'un',ma:'mon',ta:'ton',sa:'son',cette:'ce',quelle:'quel'}}[g][d];
+      if(D&&!(g=='f'&&/^[mts]on$/.test(d)&&vowel(ts[G.det+1].k))&&!(d=='ce'&&vowel(ts[G.det+1].k))&&LEX.get(NOUN.get(ts[G.noun].k)[0].w.f)==g&&G.nn!='?')put(G.det,D=='ce'&&vowel(ts[G.det+1].k)?'cet':D)});
+    return hit?text(ts):f}
   function preEn(s){let hot=0;
-    s=s.replace(new RegExp('\\b(stuffed|stuffy|stuffie)(?= (?:\\w+ )?'+TOY+'\\b)','gi'),'plush').replace(/\b(stuffie|stuffy)\b/gi,'plush toy');
+    s=s.replace(/\bstuffy(?= nose\b)/gi,'blocked').replace(/\b(nose (?:is|was|feels)|noses are)((?: so| very| all| really)*) stuffy\b/gi,'$1$2 blocked').replace(/\b(is|was|it's|feels|gets|so|very|too|really) stuffy\b/gi,'$1 airless');
+    s=s.replace(new RegExp('\\b(stuffed|stuffy|stuffie|plushie|plushy)(?= (?:\\w+ )?'+TOY+'\\b)','gi'),'plush').replace(/\bplush (animal|toy)(s?)\b/gi,'plushie$2').replace(/\b(stuffie|stuffy|plushy|stuffed toy|soft toy|cuddly toy)\b/gi,'plushie').replace(/\b(stuffies|plushys|stuffed toys|soft toys|cuddly toys)\b/gi,'plushies').replace(new RegExp('\\b'+TOY+' plush(?:ie|y)\\b','gi'),'plush $1').replace(/\bteddy(?! bear)\b/gi,'teddy bear').replace(/\bteddies\b/gi,'teddy bears');
+    for(const[a,b]of KID)s=s.replace(a,(m,...x)=>{const t=b.replace(/\$(\d)/g,(_,n)=>x[n-1]||'');return/^[A-Z]/.test(m)?t[0].toUpperCase()+t.slice(1):t});
     s=s.replace(/\b((?:I am|I'm|you are|you're|he is|he's|she is|she's|we are|we're|they are|they're|I was|he was|she was|we were|they were|are you|is he|is she)(?: not| so| very| really| too)*) (hot|warm)\b(?! \w*(?:dog|choc|to the))/gi,(m,a)=>{hot=1;return a+' cold'});
     s=s.replace(/\b(I'm|I am) (?:so |very |really )?excited(?= [.!]?$|[.!]?$)/i,'$1 very happy').replace(/\bgrade (\d+)\b/gi,'grade $1');
     s=s.replace(/raining cats and dogs/i,'raining very hard').replace(/\bon the board\b/i,'on the blackboard');
@@ -185,8 +221,8 @@ export function make({words,verbs,lexicon,lessons}){
   function postFr(f,src,hot){
     if(hot)f=f.replace(/\bfroid(e|s|es)?\b/g,'chaud');
     f=f.replace(/ ([?!;:])/g,'$1').replace(/[’]/g,"'").replace(/pet[iî]t[- ]déjeuner/gi,'déjeuner');
-    if(/\blunch\b/i.test(src))f=f.replace(/\bdéjeun(er|e|es|ent|ons|ez|é|ait|ais|aient)\b/gi,(m,x)=>'dîn'+x);
-    if(/\b(dinner|supper)\b/i.test(src))f=f.replace(/\bdîner\b/g,'souper').replace(/\bdîn(é|e|es|ent|ons|ez)\b/g,'soup$1');
+    if(/\blunch\b/i.test(src))f=f.replace(/\bdéjeun(er|es|ent|ons|ez|ait|ais|aient|é|e)(?![a-zé])/gi,(m,x)=>'dîn'+x);
+    if(/\b(dinner|supper)\b/i.test(src))f=f.replace(/\bdîner\b/g,'souper').replace(/\bdîn(es|ent|ons|ez|é|e)(?![a-zé])/g,'soup$1');
     f=f.replace(/\b[Cc]e (week-end|weekend)\b/g,'cette fin de semaine').replace(/\ble (week-end|weekend)\b/g,'la fin de semaine').replace(/\bun (week-end|weekend)\b/g,'une fin de semaine').replace(/\b(week-end|weekend)\b/g,'fin de semaine');
     f=f.replace(/\bpingouin(s?)\b/g,'manchot$1').replace(/\bpull(s?)\b/g,'chandail$1').replace(/\be-mail(s?)\b/g,'courriel$1').replace(/\bparking\b/g,'stationnement');
     if(/\bsoccer\b/i.test(src))f=f.replace(/\bfoot(ball)?\b/g,'soccer');
@@ -196,11 +232,44 @@ export function make({words,verbs,lexicon,lessons}){
     f=f.replace(/\best (deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze) (cinq|dix|quinze|vingt|vingt-cinq|trente|quarante|quarante-cinq|cinquante)(?=[.!?]?$)/,'est $1 heures $2').replace(/\best une (cinq|dix|quinze|vingt|trente|quarante|cinquante)(?=[.!?]?$)/,'est une heure $1');
     if(/\bI like you\b/i.test(src))f=f.replace(/\bJe t'aime\b(?! bien| beaucoup)/,"Je t'aime bien");
     if(/^(what'?s|what is) the weather/i.test(src))f='Quel temps fait-il?';
-    return f}
+    // the everyday words that went in under another name
+    f=f.replace(/\b(couch)(e|es|ent|ons|ez|er|é|ais|ait)(?= avec\b)/gi,(m,a,b)=>({e:'dors',es:'dors',ent:'dorment',ons:'dormons',ez:'dormez',er:'dormir','é':'dormi',ais:'dormais',ait:'dormait'})[b.toLowerCase()]||m).replace(/\b([Ii]l|[Ee]lle|[Oo]n) dors(?= avec)/g,'$1 dort');
+    if(/\bsuis blessée? à l'estomac/i.test(f)||/\b(I hurt my (tummy|belly|stomach)|I have a (stomach|tummy|belly) ?ache)\b/i.test(src))f=f.replace(/^.*(estomac|ventre)[^.!?]*/i,"J'ai mal au ventre");
+    if(/\btummy|stomach\b/i.test(src))f=f.replace(/\bl'estomac\b/g,'le ventre').replace(/\bestomac\b/g,'ventre');
+    if(/\bblankie\b/i.test(src))f=f.replace(/\bcouverture\b/g,'doudou');
+    if(/\b(boo-?boo|owie|ouchie)/i.test(src))f=f.replace(/\b(une|la|ma|sa|ta) petite coupure\b/gi,(m,a)=>({une:'un',la:'le',ma:'mon',sa:'son',ta:'ton'})[a.toLowerCase()]+' bobo').replace(/\bpetites coupures\b/gi,'bobos');
+    if(/\b(popsicle|freezie|ice pop)/i.test(src))f=f.replace(/\bsucette(s?)\b/g,'sucette$1 glacée$1');else f=f.replace(/\b(une|la|ma|ta|sa) sucette\b/gi,(m,a)=>({une:'un',la:'le',ma:'mon',ta:'ton',sa:'son'})[a.toLowerCase()]+' suçon').replace(/\bsucettes\b/g,'suçons');
+    if(/\b(mac (and|&) cheese|macaroni and cheese|kraft dinner)\b/i.test(src))f=f.replace(/\b(les|des|mes) macaronis?\b/gi,(m,a)=>({les:'le',des:'du',mes:'mon'})[a.toLowerCase()]+' macaroni').replace(/\bmacaronis?\b/g,'macaroni au fromage');
+    if(/\b(slumber party|sleepover)/i.test(src))f=f.replace(/\b(?:fête|soirée) (?:de |en )?pyjamas?\b/gi,'soirée pyjama').replace(/\bun soirée/g,'une soirée');
+    if(/\b(monkey bars|jungle gym)\b/i.test(src))f=f.replace(/\bsur les barres (de|à) singes?\b/g,'dans la cage à grimper').replace(/\b[Ll]es barres (de|à) singes?\b/g,m=>m[0]=='L'?'La cage à grimper':'la cage à grimper');
+    if(/\btrick[- ]or[- ]treat/i.test(src))f=f.replace(/\b(?:aller |va |vais |allons )?à la fête d'Halloween\b/gi,m=>/^à/.test(m)?"passer l'Halloween":m.split(' ')[0]+" passer l'Halloween");
+    if(/\brunners\b|\bsneakers\b/i.test(src))f=f.replace(/\bbaskets\b/g,'espadrilles');
+    if(/\bhoodie|sweatshirt\b/i.test(src))f=f.replace(/\bsweats? à capuche\b/g,'chandail à capuchon');
+    if(/(?<!name |price )\btag\b/i.test(src))f=f.replace(/\b(jou\w*) (?:au|à|à la) tag\b/gi,'$1 à la tague').replace(/\ble tag\b/g,'la tague').replace(/\bau tag\b/g,'à la tague').replace(/\bdu tag\b/g,'de la tague');
+    if(/\bshort\b/i.test(src))f=f.replace(/\b(père|mère|papa|maman|frère|sœur|amie?|cousine?|professeur|grand-père|grand-mère|oncle|tante|[Ii]l|[Ee]lle|[Jj]e|garçon|fille) (est|suis|était)( très| trop| plus)? courte?\b/g,(m,a,b,c)=>a+' '+b+(c||'')+(/^(mère|maman|sœur|amie|cousine|grand-mère|tante|elle|fille)$/i.test(a)?' petite':' petit'));
+    if(/\bnuggets?\b/i.test(src))f=f.replace(/\bpépites?(?= de poulet)/g,m=>m.endsWith('s')?'croquettes':'croquette');
+    if(/\bdonuts?|doughnuts?\b/i.test(src))f=f.replace(/\b(donut|beignet)(s?)\b/g,'beigne$2');
+    if(/\bannoying\b/i.test(src))f=f.replace(/\bennuyeuse(s?)\b/g,'énervante$1').replace(/\bennuyeux\b/g,'énervant');
+    if(/\brecess\b/i.test(src))f=f.replace(/\ble récré(?!a)/g,'la récré').replace(/\bau récré(?!a)/g,'à la récré');
+    if(/\bpiss|bugg|bother/i.test(src))f=f.replace(/\bm'(embâter|emmerder|enrhumer|énerver)\b/g,"m'embêter");
+    f=f.replace(/\bdégueulasse(s?)\b/g,'dégoûtant$1').replace(/\bflic(s?)\b/g,'policier$1').replace(/\btéléphone portable\b/g,'cellulaire').replace(/\bnez (est |a )?bloqué(?![a-zé])/g,'nez $1bouché').replace(/\bJ'ai un nez bouché/,"J'ai le nez bouché").replace(/\bsans air\b/g,'mal aérée').replace(/\bgratté mon genou\b/g,'écorché le genou').replace(/\bJ'ai écorché le genou/,'Je me suis écorché le genou');
+    f=f.replace(/\b(fins? de semaine) (derni|premi)er(s?)(?![a-zè])/g,'$1 $2ère$3').replace(/\b(fins? de semaine) prochain(?!e)/g,'$1 prochaine');
+    if(/\bcan(?:'|no)?t wait\b/i.test(src))f=f.replace(/\b(J|j)e ne peux pas attendre (?:de |d'|pour )?(?=\p{L}+(?:er|ir|re)\b)/u,"$1'ai hâte de ").replace(/\b(J|j)e ne peux pas attendre(?: pour)? ?/,"$1'ai hâte à ").replace(/hâte à le /,'hâte au ').replace(/hâte à les /,'hâte aux ').replace(/hâte à (?=[.!])/,'hâte').replace(/hâte de (?=[aeiouéêh])/,"hâte d'");
+    if(/\b(mark|grade)s?\b/i.test(src))f=f.replace(/\bmarque(s?)\b/g,'note$1');
+    if(/\b(tooth|teeth)\b/i.test(src))f=f.replace(/\bdent est (lâche|libre|desserrée|détachée)/g,'dent bouge').replace(/\bdents (lâches|libres|desserrées|détachées)/g,'dents qui bougent').replace(/\bdents sont (lâches|libres|desserrées|détachées)/g,'dents bougent').replace(/\bdent (lâche|libre|desserrée|détachée)/g,'dent qui bouge');
+    if(/\bsubject\b/i.test(src))f=f.replace(/\b([Mm]on|[Tt]on|[Ss]on) sujet préféré\b/g,(m,a)=>a.slice(0,-2)+'a matière préférée').replace(/\b([Mm]on|[Tt]on|[Ss]on) sujet préféré(?!e)/g,(m,a)=>a.slice(0,-2)+'a matière préférée');
+    if(/\b(test|exam|quiz)\b/i.test(src))f=f.replace(/écri(s|t|vons|vez|vent)(?= (?:un|le|notre|mon) (?:test|examen))/g,(m,a)=>({s:'fais',t:'fait',vons:'faisons',vez:'faites',vent:'font'})[a]);
+    if(/\b(bandage|band-?aid)/i.test(src))f=f.replace(/\bbandage(s?)\b/g,'pansement$1');
+    if(/\bscrap/i.test(src))f=f.replace(/gratté/g,'écorché');
+    if(/\bfor (my|his|her|our) birthday\b|\bfor christmas\b/i.test(src)&&/\bgot\b/i.test(src))f=f.replace(/^(J'ai|Il a|Elle a|On a|Nous avons) (?=(?:des?|une?|deux|trois|mon|ma|mes) )/,'$1 reçu ');
+    f=f.replace(/\bpeluchie(s?)\b/g,'peluche$1').replace(/\bcuisin(e|es) (?:du|le) souper\b/g,'prépar$1 le souper').replace(/\bappris sur les\b/g,'appris des choses sur les').replace(/\b([Ll])e bus\b/g,"$1'autobus").replace(/\b(un|mon|ton|son|en|notre|votre|des|les) bus\b/g,'$1 autobus').replace(/\bamener (?=(?:ma|mon|mes|ton|ta|tes|un|une|des) (?:peluche|jouet|livre|sac|ballon|dîner|collation))/g,'apporter ');
+    f=f.replace(/\bun jour de neige\b/g,'une journée de neige').replace(/\baffûter (?=(?:mon|ton|son|le|un|mes|les) crayon)/g,'tailler ');
+    return agree(f)}
   function postEn(e,src){const s=low(src);
     e=e.replace(/[’]/g,"'");
     if(/^c'est /.test(s))e=e.replace(/^(She|He)('s| is) /,"It$2 ");
     if(/quel temps (fait-il|il fait)/.test(s))e='What is the weather like?';
+    if(/suçon/.test(s))e=e.replace(/pacifier/g,'lollipop');if(/bobo/.test(s))e=e.replace(/\b(?:little|small) cut(s?)\b/g,'boo-boo$1');if(/bibitte/.test(s))e=e.replace(/\b(an )?insect(s?)\b/g,(m,a,b)=>(a?'a ':'')+'bug'+b);if(/tague/.test(s))e=e.replace(/\bplay(ing|s|ed)? the tag\b/g,'play$1 tag');if(/dent/.test(s)&&/branle|bouge/.test(s))e=e.replace(/\bmoving (tooth|teeth)/g,'loose $1');if(/récré(?!a)/.test(s))e=e.replace(/recreation/g,'recess');if(/niaiseu/.test(s))e=e.replace(/\ba fool\b|\ban? idiot\b|\bstupid\b/g,'silly');
     if(/hâte (à|au|de)/.test(s)&&/\b(rush|hurry|haste)/.test(e))e=e.replace(/\b(I'm|I am) in a (rush|hurry)( to| for)?/,"I can't wait$3");
     return e}
   const sents=t=>tidy(t).split(/(?<=[.!?])(?<!\b(?:Dr|Mr|Mrs|Ms|St|M|Mme)\.)\s+/i).map(s=>s.trim()).filter(Boolean).slice(0,12);
@@ -210,15 +279,15 @@ export function make({words,verbs,lexicon,lessons}){
       if(b.lesson){const l=b.lesson;o.E=l.E.map(w=>({w,k:w.toLowerCase().replace(/[.!?,]/g,'')}));o.F=l.F.map(w=>({w,j:w.endsWith("'")?1:0,k:low(w)}));o.L=l.L;o.K=l.K.map(c=>({c:c[0],p:c[1]=='p'?1:0}));o.S=l.S}
       o.sure=1;return o}
     if(!mt)return null;
-    const[p,hot]=d=='en'?preEn(s):[s,0];const r=await mt(d,p,true);
+    s=tidy(s);const[p,hot]=d=='en'?preEn(s):[preFr(s),0],back=align(s,p);const r=await mt(d,p,true);
     const out=d=='en'?postFr(r.text,s,hot):postEn(r.text,s);
-    if(d=='en'&&BAD.test(out)&&!BAD.test(s))return{bad:1};
+    if(d=='en'?BAD.test(out)&&!BAD.test(s):BADEN.test(out))return{bad:1};
     let L=null;const src=p.split(' ');
     if(r.toks){const T=d=='en'?frToks(r.text):enToks(r.text),T2=d=='en'?frToks(out):enToks(out);
       // carry the translator's own links over to the tidied sentence
       const flat=[];for(const t of r.toks)for(const c of t.t)flat.push([c,t.s]);const own=T.map(()=>null);let z=0;
       T.forEach((t,j)=>{const cnt={};for(const ch of t.w){while(z<flat.length&&flat[z][0]!=ch)z++;if(z<flat.length){const s=flat[z][1];if(s>=0&&/[\p{L}\d]/u.test(ch))cnt[s]=(cnt[s]||0)+1;z++}}const b=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0];own[j]=b?+b[0]:null});
-      L=[];const off=T2.length-T.length;T2.forEach((t,j)=>{let q=T.findIndex((x,h)=>x.k==t.k&&Math.abs(h-j)<=Math.abs(off)+1);if(q<0&&!off)q=j;if(q>=0&&own[q]!=null)L.push(d=='en'?[own[q],j]:[j,own[q]])});
+      L=[];const off=T2.length-T.length;for(let j=0;j<own.length;j++)if(own[j]!=null)own[j]=back[own[j]]??own[j];T2.forEach((t,j)=>{let q=T.findIndex((x,h)=>x.k==t.k&&Math.abs(h-j)<=Math.abs(off)+1);if(q<0&&!off)q=j;if(q>=0&&own[q]!=null)L.push(d=='en'?[own[q],j]:[j,own[q]])});
       if(d=='fr'){ // source tokens there are split on spaces; ours split "j'ai"
         const map=[];let n=0;frToks(s).forEach((t,j)=>{(map[n]=map[n]||[]).push(j);if(!t.j)n++});L=L.flatMap(([e,f])=>{const m=map[f]||[];return m.length?[[e,m[m.length-1]]]:[]})}}
     const o=d=='en'?build(s,out,L):build(out,s,L);
@@ -277,7 +346,7 @@ export function make({words,verbs,lexicon,lessons}){
   // ---- Check my work: point and hint, never give the answer
   const meaning=k=>{const r=(FR.get(norm(k))||[])[0];return r?r.w.e[0]:''};
   const STOP=new Set("the a an i it is are am was were be do does did to of and in on at for with this that he she we they you my your his her our their its not no have has had will would can there some i'm it's he's she's we're they're that's me him them us so very as by from or if one's own at get got go".split(' '));
-  const SYN=[['stuffed','plush','stuffed animal','teddy'],['big','large','tall','great'],['happy','glad','content'],['kid','child'],['mom','mother','mum'],['dad','father'],['grandma','grandmother'],['grandpa','grandfather'],['like','love'],['begin','start'],['nice','kind'],['supper','dinner'],['movie','film'],['sick','ill'],['little','small'],['bunny','rabbit'],['want','would'],['speak','talk'],['funny','fun'],['favorite','favourite'],['color','colour'],['scared','afraid'],['bike','bicycle'],['washroom','bathroom','toilet'],['walk','foot'],['watch','look','see'],['pretty','beautiful'],['study','learn'],['class','classroom'],['also','too'],['home','house'],['finish','done','end'],['angry','mad'],['wear','put'],['hurt','ache','pain','headache'],['teacher','professor'],['say','tell'],['answer','reply'],['fall','autumn'],['store','shop'],['hello','hi'],['a lot','many','much','lots']];
+  const SYN=[['pop','soda','soft','drink'],['soft','sweet','gentle'],['recess','break','recreation'],['stuffed','plush','stuffed animal','teddy','plushie','stuffy','stuffie'],['buddy','friend','pal','bestie'],['sick','sick'],['yucky','gross','disgusting','icky'],['yummy','delicious','tasty','good'],['silly','funny','goofy','stupid','fool','idiot'],['kitty','cat'],['doggy','dog'],['bug','insect'],['blankie','blanket'],['huge','gigantic','giant','big'],['cop','police','officer'],['sneaker','runner','shoe'],['tummy','stomach','belly'],['tired','fed'],['cozy','comfortable','comfy'],['pyjama','pajama','sleepover'],['popsicle','lollipop','sucker'],['big','large','tall','great'],['happy','glad','content'],['kid','child'],['mom','mother','mum'],['dad','father'],['grandma','grandmother'],['grandpa','grandfather'],['like','love'],['begin','start'],['nice','kind'],['supper','dinner'],['movie','film'],['sick','ill'],['little','small'],['bunny','rabbit'],['want','would'],['speak','talk'],['funny','fun'],['favorite','favourite'],['color','colour'],['scared','afraid'],['bike','bicycle'],['washroom','bathroom','toilet'],['walk','foot'],['watch','look','see'],['pretty','beautiful'],['study','learn'],['class','classroom'],['also','too'],['home','house'],['finish','done','end'],['angry','mad'],['wear','put'],['hurt','ache','pain','headache'],['teacher','professor'],['say','tell'],['answer','reply'],['fall','autumn'],['store','shop'],['hello','hi'],['a lot','many','much','lots']];
   function concept(k){const s=new Set();for(const l of lemmas(k)){s.add(l);for(const g of SYN)if(g.includes(l))g.forEach(x=>s.add(x));for(const x of EN.get(l)||[])for(const e of x.w.e)s.add(norm(e))}return s}
   function missing(A,B){ // content words of A with no partner in B
     const b=B.filter(t=>!STOP.has(t.k)).map(t=>concept(t.k));

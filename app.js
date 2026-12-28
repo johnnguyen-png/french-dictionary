@@ -58,7 +58,7 @@ function wordView(w,form,d){
   if(w.b)notes.push(`Before a vowel sound, the masculine word becomes <b lang="fr">${esc(w.b)}</b>.`);
   if(w.a)notes.push(`In France, people say <b lang="fr">${esc(w.a)}</b>.`);
   if(w.c=='a'&&w.p&&w.g!=w.f)notes.push(`For more than one: <b lang="fr">${esc(w.p)}</b> and <b lang="fr">${esc(w.q)}</b>.`);
-  $('#out').innerHTML=`<p class="said">${esc(w.e.join(', '))}${w.h?` <span style="opacity:.75">(${esc(w.h)})</span>`:''}</p>
+  $('#out').innerHTML=`<p class="said">${esc(w.e.slice(0,6).join(', '))}${w.h?` <span style="opacity:.75">(${esc(w.h)})</span>`:''}</p>
   <div class="sheet ${PIC[w.i]?'word':''}"><div><div class="tiles big">${wordTiles(w)}</div>
   ${w.s?`<p class="note" style="margin-top:14px">It sounds a bit like <b>${esc(w.s)}</b></p>`:''}
   ${notes.length?`<p class="note">${notes.join(' ')}</p>`:''}</div>
