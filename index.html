@@ -85,7 +85,7 @@ h2{font-size:21px;line-height:1.25;margin:0 0 14px;font-weight:400}
 @keyframes pop{from{transform:translateY(24px) scale(.7);opacity:0}}
 .pal{display:flex;gap:20px;align-items:center}.pal .toy{--w:116px}.pal .hi{margin:-10px 0 -10px -8px}.pal p{margin:0}
 /* the topics: a plain list of stickers */
-.tops{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(24px,3.6cqw,44px) 8px;padding-top:6px}
+.tops{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:32px 8px;gap:clamp(24px,3.6cqw,44px) 8px;padding-top:6px}
 .tops button{border:0;background:none;padding:0;display:grid;justify-items:center;gap:6px;border-radius:18px}
 .tops .toy{--w:min(100%,132px);height:auto;aspect-ratio:1}.tops span{font-size:16px;line-height:1.3;color:var(--grey)}
 @media(hover:hover){:is(.tops,.shelf) button:hover .toy{transform:translateY(-4px)}:is(.tops,.shelf) .toy{transition:transform .2s}}
@@ -191,6 +191,18 @@ footer a{color:inherit}
 .dir button{padding:8px 12px;white-space:nowrap}nav button{padding-inline:14px}.verbs{grid-template-columns:1fr}
 .word .pic{height:200px}.shelf .tag{font-size:15px;padding-inline:7px}.shelf{grid-template-columns:repeat(3,1fr);gap:22px 4px}.shelf .toy{--w:min(104px,27vw)}.pal{align-items:flex-start}.pal .toy{--w:84px}.tiles{gap:14px 6px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* iPads before iPadOS 17.5 do not know light-dark(): they get the light colours */
+@supports not (color:light-dark(#fff,#000)){:root{color-scheme:light}:root,[data-set=soft]{--ink:#353850;--grey:#5e6279;--page:#e8edf6;--paper:#fff;--den:#e8edf6;--soft:#35456b14;--line:#dbe1ed;--x:#eef1f7;--x2:#cfd6e4}
+[data-set=bold]{--ink:#17191f;--grey:#565a66;--page:#f1efe7;--paper:#fff;--den:#f1efe7;--soft:#17191f12;--line:#dedbd0;--x:#e6e8e3;--x2:#bfc2ba}
+[data-set=forest]{--ink:#1f2d26;--grey:#4d6055;--page:#d5e2ce;--paper:#fbfcf6;--den:#e2ebdb;--soft:#1f2d2614;--line:#d2dccb;--x:#e3eadc;--x2:#b9c7b2}
+[data-set=sunset]{--ink:#40222b;--grey:#7a4f55;--page:#ffd9c2;--paper:#fffaf5;--den:#ffe8d9;--soft:#40222b14;--line:#f2d9cb;--x:#f8e6db;--x2:#e0c2b2}
+[data-set=comic]{--ink:#121212;--grey:#595959;--page:#fff;--paper:#f1f1f1;--den:#fff;--soft:#0000000f;--line:#d8d8d8;--x:#dedede;--x2:#b0b0b0}
+:root,[data-set]{--mk:var(--m2);--fk:var(--f2);--vk:var(--v2);--xk:#9aa2b6}
+.sets i{box-shadow:inset 0 0 0 1px #0000001c}
+.verbs b{box-shadow:inset 0 -.42em 0 var(--v)}
+:root[data-set=night],[data-set=night]{color-scheme:dark;--ink:#f2f5ff;--grey:#a9b2cc;--page:#0f1420;--paper:#1c2336;--den:#161c2c;--soft:#ffffff17;--line:#313a54;--m:#55c6ff;--m2:#1c86c2;--f:#ff93ab;--f2:#cf5673;--v:#ffe066;--v2:#c9a41f;--x:#374059;--x2:#1a2134}
+:root[data-set=night],[data-set=night]{--mk:var(--m);--fk:var(--f);--vk:var(--v);--xk:#8389a0}}
+/* end old */
 </style>
 <script>try{const s=JSON.parse(localStorage.getItem("dico-set"));if(s)document.documentElement.dataset.set=s}catch{}</script>
 </head>
