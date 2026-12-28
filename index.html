@@ -27,7 +27,7 @@
 html,body{min-height:100%}html{overflow-x:clip}
 body{margin:0;background:var(--page);color:var(--ink);font:17px/1.5 Andika,"Comic Neue","Trebuchet MS",sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;position:relative}
 main,header,footer{padding-inline:max(18px,3.6vw);max-width:1360px;margin-inline:auto}
-header{display:flex;flex-wrap:wrap;gap:6px 28px;align-items:center;padding-block:20px 0;position:relative;z-index:2}
+header{display:flex;flex-wrap:wrap;gap:6px 28px;align-items:center;padding-block:20px 0;position:relative;z-index:7}
 h1{font-size:18px;line-height:1.2;margin:0 auto 0 0;font-weight:400}
 nav{display:flex;gap:2px}
 button,textarea{font:inherit;color:inherit}
@@ -98,6 +98,28 @@ h2{font-size:21px;line-height:1.25;margin:0 0 14px;font-weight:400}
 .sets b{width:22px;height:20px;border-radius:7px;background:var(--m);box-shadow:0 4px 0 var(--m2);margin-top:-4px}.sets b+b{background:var(--f);box-shadow:0 4px 0 var(--f2)}.sets b+b+b{background:var(--v);box-shadow:0 4px 0 var(--v2)}
 .sets [aria-pressed=true] i{outline:3px solid var(--ring);outline-offset:2px}.sets{--ring:var(--ink)}.sets span{font-size:15px}
 
+/* write and check: the sentence on one side, the word finder on the other */
+[data-tab=check] main{display:grid;grid-template-columns:minmax(300px,400px) minmax(0,1fr);gap:0 clamp(28px,4.4vw,72px);align-items:start}
+#check{position:sticky;top:14px;max-height:calc(100vh - 28px);max-height:calc(100dvh - 28px);overflow-y:auto;overscroll-behavior:contain;padding:3px 5px 12px;margin:-3px -5px}
+#check section{margin-top:26px}#check .sheet{padding:20px}#check .t b{font-size:22px;padding:5px 12px 7px;border-radius:12px}#check .tiles{gap:16px 6px}#check .hint p{font-size:19px}
+[data-tab=check] #look{grid-template-columns:minmax(0,1fr);grid-template-areas:"ask" "stage";grid-template-rows:none;gap:22px}[data-tab=check] #list,[data-tab=check] .own,[data-tab=check] #held{display:none}
+[data-tab=check] .word .pic{height:clamp(140px,21svh,210px)}[data-tab=check] .big .t b{font-size:clamp(28px,3vw,38px)}
+.got .box{animation:got .9s}@keyframes got{30%{box-shadow:0 0 0 4px var(--ink)}}
+.pad{margin-top:14px}.put{margin-top:18px}.put .btn{text-align:left}.put .btn{text-wrap:balance}.put b{white-space:nowrap;font-weight:400;background:var(--paper);border-radius:8px;padding:1px 9px 3px}
+[data-tab=check] .put .btn{background:var(--ink);color:var(--page)}[data-tab=check] .put b{color:var(--ink)}[data-tab=check] .act .go{background:var(--soft);color:inherit}
+.verbs .picked{color:var(--ink)}.verbs .picked b{box-shadow:inset 0 0 0 2px var(--ink);border-radius:6px}
+.hear{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@container (min-width:520px){[data-tab=check] .sheet.word{grid-template-columns:minmax(160px,220px) minmax(0,1fr)}[data-tab=check] .word .pic{height:auto;min-height:180px}[data-tab=check] .pic .toy{width:88%;height:auto;margin:auto}}
+@container (max-width:380px){.put .btn{padding-inline:16px}.word .put{margin-inline:-14px}}
+/* the sections, always in reach */
+.strip{position:sticky;top:0;z-index:4;background:var(--page);display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;padding:8px 0 6px;margin:-8px 0 16px}
+.strip::-webkit-scrollbar{display:none}
+.strip button{border:0;background:none;padding:5px 4px 3px;flex:0 0 78px;display:grid;justify-items:center;gap:1px;border-radius:14px;font-size:14px;line-height:1.3;color:var(--grey);white-space:nowrap}
+.strip .toy{--w:46px}.strip [aria-current]{background:var(--paper);color:var(--ink)}
+.back{text-align:left}.back+.back{margin-top:0}
+@container (max-width:560px){.tops{grid-template-columns:repeat(3,minmax(0,1fr))}.tops .toy{--w:min(100%,104px)}.shelf{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}.shelf .toy{--w:100px}}
+@media(max-width:699px){[data-tab=check] main{grid-template-columns:minmax(0,1fr);gap:18px}[data-tab=check] #check,[data-tab=check] .two{display:contents}#fr-box{position:sticky;top:0;z-index:6;background:var(--page);padding:8px 0;margin:-8px 0}[data-tab=check] .strip{position:static}#check section{margin-top:0}}
+
 /* the blocks */
 .tiles{display:flex;flex-wrap:wrap;gap:14px 8px;align-items:flex-start}
 .t{--c:var(--x);--d:var(--x2);--i:var(--xi);border:0;background:none;padding:0;display:grid;justify-items:center;gap:9px;position:relative}
@@ -167,7 +189,7 @@ h2{font-size:21px;line-height:1.25;margin:0 0 14px;font-weight:400}
 .verbs button{border:0;border-bottom:1px solid var(--line);margin-bottom:-1px;background:none;padding:10px 0;text-align:left;font-size:20px;min-height:54px;color:var(--grey)}
 .verbs b{font-weight:400;color:var(--ink);box-shadow:inset 0 -.42em 0 light-dark(var(--v),color-mix(in srgb,var(--v) 32%,transparent));padding:0 3px}
 /* check my work */
-.two{display:grid;gap:20px;max-width:620px}
+.two{display:grid;gap:18px}
 .t.fix b{animation:wob .5s 2}.t.fix::after{content:"?";position:absolute;right:-9px;top:-13px;width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--page);line-height:28px;text-align:center;font-weight:700}
 @keyframes wob{25%{transform:rotate(-4deg)}75%{transform:rotate(4deg)}}
 .hint{max-width:940px;margin-top:22px}
@@ -208,28 +230,30 @@ footer a{color:inherit}
 </head>
 <body data-tab="look">
 <header><h1>French dictionary</h1>
-<nav aria-label="Pages"><button data-go="look">Look up</button><button data-go="check">Check my work</button><button data-go="mine">My words</button></nav><button class="paint" id="paint" aria-expanded="false" aria-controls="sets"><i aria-hidden="true"><b></b><b></b><b></b></i><span>Colours</span></button><div class="sets" id="sets" role="group" aria-label="Colours" hidden></div></header>
+<nav aria-label="Pages"><button data-go="look">Look up</button><button data-go="check">Write and check</button><button data-go="mine">My words</button></nav><button class="paint" id="paint" aria-expanded="false" aria-controls="sets"><i aria-hidden="true"><b></b><b></b><b></b></i><span>Colours</span></button><div class="sets" id="sets" role="group" aria-label="Colours" hidden></div></header>
 <main>
+<div id="check" hidden>
+ <div class="two">
+  <div><label for="ce">What do you want to say?</label><div class="box"><textarea id="ce" rows="1" maxlength="200" placeholder="In English" autocomplete="off"></textarea></div></div>
+  <div id="fr-box"><label for="cf">My sentence in French</label><div class="box"><textarea id="cf" rows="1" maxlength="200" placeholder="Write here" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" lang="fr"></textarea></div></div>
+  <div><div class="row keys" data-for="cf"></div><div class="row pad"><button class="btn go" id="chk" hidden>Check my work</button><button class="btn" id="new" hidden>New sentence</button><button class="btn" id="undo" hidden>Bring back the last one</button><button class="btn" id="eg">Try an example</button></div></div>
+ </div>
+ <section id="cout" aria-live="polite"></section><p class="hear" id="told" role="status"></p>
+</div>
 <div id="look">
  <div class="ask">
   <div class="row dir" role="group" aria-label="Direction"><button data-d="en" aria-pressed="true">English to French</button><button data-d="fr" aria-pressed="false">French to English</button></div>
   <div class="box"><textarea id="q" rows="1" maxlength="600" aria-label="Type a word or a sentence" placeholder="A word or a sentence" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea><button class="x" id="qx" aria-label="Clear" hidden>×</button></div>
   <div class="row keys" data-for="q" hidden></div>
-  <button class="back" id="back" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 5.5 4.5 12l6.5 6.5"/></svg>All topics</button>
+  <button class="back" id="back" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 5.5 4.5 12l6.5 6.5"/></svg><span>All topics</span></button>
+  <button class="back" id="held" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 5.5 4.5 12l6.5 6.5"/></svg><span></span></button>
   <div class="row sug" id="sug"></div>
  </div>
- <div class="stage"><div id="out" aria-live="polite"></div><div id="home"></div></div>
+ <div class="stage"><div class="strip" id="strip" role="group" aria-label="Topics" hidden></div><div id="out" aria-live="polite"></div><div id="home"></div></div>
  <div id="list"></div>
-</div>
-<div id="check" hidden>
- <div class="two">
-  <div><label for="ce">What do you want to say?</label><div class="box"><textarea id="ce" rows="1" maxlength="200" placeholder="In English" autocomplete="off"></textarea></div></div>
-  <div><label for="cf">Your French</label><div class="box"><textarea id="cf" rows="1" maxlength="200" placeholder="Try it yourself" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" lang="fr"></textarea></div><div class="row keys" data-for="cf"></div></div>
- </div>
- <section id="cout" aria-live="polite"></section>
 </div>
 <div id="mine" hidden></div>
 </main>
-<footer><details><summary>About this dictionary</summary><p>The words use Canadian French, with the word used in France beside it where it differs. The translator is the free one inside the Firefox browser. It runs on this device and does not send what you type. It makes mistakes at times, and so does “Check my work”. When your teacher says something different, your teacher is right.</p><p>Made with: Bergamot and Firefox Translations models by Mozilla (<a href="https://www.mozilla.org/MPL/2.0/">MPL 2.0</a>), verb and gender lists from Lefff through RosaeNLG (<a href="https://www.apache.org/licenses/LICENSE-2.0">Apache 2.0</a>), word frequencies from wordfreq (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>), and the Andika typeface by SIL, drawn for people who learn to read.</p></details></footer>
-<script type="module" src="./app.js?v=6"></script>
+<footer><details><summary>About this dictionary</summary><p>The words use Canadian French, with the word used in France beside it where it differs. The translator is the free one inside the Firefox browser. It runs on this device and does not send what you type. It makes mistakes at times, and so does “Write and check”. When your teacher says something different, your teacher is right.</p><p>Made with: Bergamot and Firefox Translations models by Mozilla (<a href="https://www.mozilla.org/MPL/2.0/">MPL 2.0</a>), verb and gender lists from Lefff through RosaeNLG (<a href="https://www.apache.org/licenses/LICENSE-2.0">Apache 2.0</a>), word frequencies from wordfreq (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>), and the Andika typeface by SIL, drawn for people who learn to read.</p></details></footer>
+<script type="module" src="./app.js?v=7"></script>
 </body></html>
