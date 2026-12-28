@@ -6,7 +6,7 @@ const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 const ic={say:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 9v6h4l6 5V4L7 9z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.7 5.8a9 9 0 0 1 0 12.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'};
-const KEYS='é è ê à â ç î ï ô ù û œ'.split(' ');
+const KEYS='é è ê ë à â ç î ï ô ù û œ'.split(' ');
 const get=f=>fetch(new URL(f,import.meta.url)).then(r=>{if(!r.ok)throw Error(f);return r.json()});
 let C,PIC={},dir='en',tab='check',seq=0;let mine=store.get('dico-words',[]);
 
@@ -163,9 +163,26 @@ function go(typing){const v=tidy($('#q').value),n=++seq;$('#qx').hidden=!$('#q')
   const sg=C.suggest(v,dir).filter(s=>!hit.length||s.w!==hit[0].w);
   $('#sug').innerHTML=many&&!sg.length?'':sg.map(s=>`<button data-id="${s.w.i}">${PIC[s.w.i]?toy(PIC[s.w.i],'sm'):''}${esc(dir=='en'?(s.s||s.w.e[0]):s.w.f)} <i>${esc(dir=='en'?artOf(s.w)+s.w.f:s.w.e[0])}</i></button>`).join('');
   document.querySelectorAll('#sug button').forEach(b=>b.onclick=()=>open(b.dataset.id));
-  if(hit.length){hush();wordView(hit[0].w,hit[0].l&&dir=='fr'?`“${v}”, ${hit[0].l}`:'',dir);return}
+  if(hit.length){hush();const w=hit[0].w;wordView(w,hit[0].l&&dir=='fr'?`“${v}”, ${hit[0].l}`:'',dir);if(dir=='en')formOf(w,norm(v));return}
   if(many){timer=setTimeout(()=>sentence(v,n),typing?600:0);return}
-  if(!typing||!sg.length){timer=setTimeout(()=>{if(n!=seq)return;$('#out').innerHTML=`<div class="pal" style="margin-bottom:22px">${pal('chick')}<p class="said">${sg.length?'Did you mean one of these words?':'I do not have this word in my list.'}</p></div><button class="btn go" id="tr">Ask the translator</button>`;$('#tr').onclick=()=>sentence(v,seq)},typing?700:0)}else{$('#out').innerHTML='';home(1)}}
+  if(!typing||sg.every(s=>/^(close|sounds)/.test(s.l||''))){timer=setTimeout(()=>{if(n!=seq)return;$('#out').innerHTML=`<div class="pal" style="margin-bottom:22px">${pal('chick')}<p class="said">${sg.length?'Did you mean one of these words?':'I do not have this word in my list.'}</p></div><div id="far"></div>`;farWord(v,n)},typing?1000:0)}else{$('#out').innerHTML='';home(1)}}
+// "went" opens the past, and "faster" shows plus rapide
+function formOf(w,v){if(w.e.some(e=>norm(e)==v||norm(e)==v.replace(/^(the|a|an|to) /,'')))return;
+  if(w.c=='v'&&!/(ing|s)$/.test(v))$('#when [data-k=did]')?.click();
+  const m=w.c=='a'&&/(er|est)$/.exec(v);if(m){const how=m[1]=='er'?'plus '+w.f:'le plus '+w.f,b=/^(good|better|best)$/.test(v);if(b)return;const p=document.createElement('p');p.className='note';p.innerHTML=`For “${esc(v)}”, say <b lang="fr">${esc(how)}</b>.`;$('#out .put').before(p);choose(how)}}
+// a word outside the list: the free translator on this device tries, and the page says so
+async function farWord(v,n){const o=$('#far'),d=dir;if(!o)return;o.innerHTML=wait([d]);paintWait();
+  try{const r=await C.translate(d,v,mt);if(n!=seq||!o.isConnected)return;const w=r.bad?'':C.text(d=='en'?r.F:r.E).replace(/[.!?]+\s*$/,'').trim();
+    if(!w){o.innerHTML='<p>The translator does not know it either. Check the spelling, or try another word.</p>';return}
+    if(norm(w)==norm(v)){o.innerHTML='<p>The translator gives the same word back. Some words are the same in both languages, but check the spelling and ask your teacher.</p>';return}
+    let s=w.replace(/^./,c=>v[0]==v[0].toLowerCase()&&!/^(I|I'.*)$/.test(w.split(' ')[0])?c.toLowerCase():c),b=null;
+    if(d=='en'){b=C.build(v,s);const k=b.K[0];if(/^[mf]$/.test(k?.c)&&!k.p&&!/^[hy]/i.test(s)){s=(/^[aeiouàâéèêëîïôûœ]/i.test(s)?"l'":k.c=='m'?'le ':'la ')+s;b=C.build(v,s)}}
+    o.innerHTML=`<div class="sheet"><div class="tiles big">${b?frTiles(b.F,b.F.length>1?b.K.map(k=>k.c=='v'?{c:'x'}:k):b.K):tile(s,{c:'x'},0,{lang:0,label:''})}</div><p class="note" id="sure">The translator says this. It can be wrong, so ask your teacher.</p>${d=='en'?'<div class="row put"><button class="btn" id="put"></button></div>':''}</div>${d=='en'?`<div class="row act">${btnSay()}<button class="btn slow">Slowly</button></div>${noVoice()}`:''}`;
+    if(d=='en'){choose(s);$('#put').onclick=putIn;const L=[{t:s,l:'fr'}];o.querySelectorAll('.t').forEach(x=>x.onclick=()=>say(L));o.querySelector('.say').onclick=e=>say(L,{btn:e.currentTarget});o.querySelector('.slow').onclick=()=>say(L,{slow:1})}
+    // turn the answer back: another meaning is a warning
+    try{const z=await C.translate(d=='en'?'fr':'en',s,mt);if(n!=seq||!o.isConnected||z.bad)return;const y=C.text(d=='en'?z.E:z.F).replace(/[.!?]+\s*$/,'').trim(),plain=x=>norm(x).replace(/^(the|a|an|to|le|la|les|l'|un|une) ?/,'').replace(/e?s$/,'');
+      if(y)$('#sure').textContent=plain(y)==plain(v)?`The translator says this, and it turns back into “${v}”. It can still be wrong, so ask your teacher.`:`Be careful. This turns back into “${y.toLowerCase()}”, not “${v}”. Try another word, or ask your teacher.`}catch{}}
+  catch{if(n==seq&&o.isConnected)o.innerHTML='<p class="said">The translator did not load. Check the internet, then try again.</p><button class="btn go">Try again</button>',o.querySelector('button').onclick=()=>farWord(v,n)}}
 function home(on){const h=$('#home');h.hidden=!on;$('#back').hidden=!!on;if(!on||h.innerHTML)return;
   h.innerHTML=`<div class="tops" id="tops">${TOP.map(([k,,n,p])=>`<button data-t="${k}">${toy(p)}<span>${n}</span></button>`).join('')}</div>`;
   h.querySelectorAll('[data-t]').forEach(b=>first(b,()=>topic(b.dataset.t)));blinkers(h)}

@@ -32,7 +32,7 @@ function dist(a,b,max){ // edit distance, two swapped letters count once
   if(Math.abs(a.length-b.length)>max)return 9;let pp=[],p=[...Array(b.length+1).keys()];
   for(let i=1;i<=a.length;i++){const c=[i];let m=i;for(let j=1;j<=b.length;j++){c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]!=b[j-1]));if(i>1&&j>1&&a[i-1]==b[j-2]&&a[i-2]==b[j-1])c[j]=Math.min(c[j],pp[j-2]+1);m=Math.min(m,c[j])}if(m>max)return 9;pp=p;p=c}
   return p[b.length]}
-const VOW=/^[aeiouyhàâäéèêëîïôöùûüœæ]/i,ASP=new Set(['huard','huards','hamster','hérisson','hibou','homard','hamburger','haricot','hockey','héros','haut','haute','huit','hiboux','haricots','hamsters','onze','oui','yogourt','yaourt','yeux']);
+const VOW=/^[aeiouyhàâäéèêëîïôöùûüœæ]/i,ASP=new Set(['haie','haies','hanche','hanches','hauteur','hauteurs','hoquet','hot-dog','hot-dogs','houmous','huard','huards','hamster','hérisson','hibou','homard','hamburger','haricot','hockey','héros','haut','haute','huit','hiboux','haricots','hamsters','onze','oui','yogourt','yaourt','yeux']);
 const vowel=w=>VOW.test(w)&&!ASP.has(w);
 // little words: gender and number they go with
 const DET={le:'ms',la:'fs',un:'ms',une:'fs',mon:'ms',ma:'fs',ton:'ms',ta:'fs',son:'ms',sa:'fs',ce:'ms',cet:'ms',cette:'fs',du:'ms',au:'ms',"l'":'?s',les:'?p',des:'?p',mes:'?p',tes:'?p',ses:'?p',ces:'?p',nos:'?p',vos:'?p',leurs:'?p',aux:'?p',notre:'?s',votre:'?s',leur:'?s',chaque:'?s',quel:'ms',quelle:'fs',quels:'mp',quelles:'fp',deux:'?p',trois:'?p',quatre:'?p',plusieurs:'?p',quelques:'?p'};
@@ -84,6 +84,8 @@ export function make({words,verbs,lexicon,lessons}){
     const I=d=='en'?EN:FR;let r=I.get(k)||[];
     const k2=k.replace(ART[d],'');if(k2!=k)r=r.length?r:I.get(k2)||[];
     if(d=='en'&&!r.length&&!k2.includes(' '))for(const l of lemmas(k2)){const x=EN.get(l);if(x){r=x;break}}
+    // faster, happier, biggest: the describing word
+    if(d=='en'&&!r.length&&/^[a-z]{3,}(er|est)$/.test(k2)){const b=k2.replace(/(er|est)$/,'');for(const l of[b,b+'e',b.replace(/(.)\1$/,'$1'),b.replace(/i$/,'y')]){const x=(EN.get(l)||[]).filter(y=>y.w.c=='a');if(x.length){r=x;break}}}
     if(d=='en'&&!r.length&&k2.includes(' '))for(const l of lemmas(k2.split(' ').pop())){const x=EN.get(k2.replace(/[^ ]+$/,l));if(x){r=x;break}}
     if(d=='fr'&&r.length>1){const t=low(text).replace(ART.fr,'');const ex=r.filter(x=>[x.w.f,x.w.p,x.w.g,x.w.q].some(f=>f&&f.toLowerCase()==t));r=[...ex,...r.filter(x=>!ex.includes(x))]}
     const seen=new Set();return r.filter(x=>!seen.has(x.w.i)&&seen.add(x.w.i))}
@@ -93,9 +95,11 @@ export function make({words,verbs,lexicon,lessons}){
     const k=norm(text).replace(ART[d],'');if(!k)return[];const out=[],seen=new Set();
     const add=(w,s,l)=>{if(!seen.has(w.i)&&out.length<max){seen.add(w.i);out.push({w,s,l})}};
     for(const x of lookup(text,d))add(x.w,'',x.l);
+    if(d=='en'&&out.length&&/(er|est)$/.test(k)&&out.every(x=>x.w.c=='a'&&!x.w.e.some(e=>norm(e)==k)))return out;
     const hs=heads.filter(h=>h.d==d);
     for(const h of hs.filter(h=>h.k.startsWith(k)).sort((a,b)=>a.k.length-b.k.length))add(h.w,h.s);
     if(k.length>2)for(const h of hs)if(h.k.includes(' '+k))add(h.w,h.s);
+    if(out.length<3&&k.length>3&&!k.includes(' '))for(const h of hs)if(snd(h.k,d)==snd(k,d)&&dist(k,h.k,2)<3)add(h.w,h.s,'close to what you typed');
     if(out.length<3&&k.length>3&&!k.includes(' ')){const m=k.length>6?2:1;
       for(const h of hs.map(h=>[dist(k,h.k,m),h]).filter(x=>x[0]<=m).sort((a,b)=>a[0]-b[0]))add(h[1].w,h[1].s,'close to what you typed')}
     if(out.length<3&&k.length>3&&!k.includes(' ')){const p=snd(k,d);for(const h of hs)if(snd(h.k,d)==p||(p.length>5&&dist(p,snd(h.k,d),1)<2))add(h.w,h.s,'sounds like what you typed')}
@@ -411,7 +415,7 @@ export function make({words,verbs,lexicon,lessons}){
           add(j,`“${F[j].k}” means “${B[cand[0]].k}”. That is not the “${enw}” you want${ln?', the one for a soft toy':''}. Can you find it?`,ln?'stuffed':lemmas(enw).find(l=>EN.has(l))||enw,'en','meaning');extra.splice(extra.indexOf(cand[0]),1)}
         else if(!H.some(h=>h.type=='english'||h.type=='spelling'||h.find==enw)&&!/^(year|years|old|like|really|just|when|about|up|out)$/.test(enw))add([],`I cannot find “${enw}” in your French. Is it missing?`,lemmas(enw).find(l=>EN.has(l))||enw,'en','missing')}}
     // a word that is not a describing word we know, sitting before the thing
-    for(const g of groups(F))for(const i of g.pre)if(!ADJ.has(F[i].k)&&!hit.has(i))add(i,`“${F[i].k}” sits before “${F[g.noun].k}”. In French, where do most describing words go?`,'','en','order');
+    for(const g of groups(F))for(const i of g.pre)if(!ADJ.has(F[i].k)&&!hit.has(i)&&!FR.has(norm(F[i].k+' '+F[g.noun].k)))add(i,`“${F[i].k}” sits before “${F[g.noun].k}”. In French, where do most describing words go?`,'','en','order');
     H.sort((a,b)=>(a.on[0]??99)-(b.on[0]??99));
     const sameSense=en&&really&&T&&!missing(E,R.E).length;
     return{H,F,K:kinds(F),really,T,ok:H.length?0:sameSense||!en?1:-1}}
